@@ -838,7 +838,12 @@ function migrate(d){
   }
   if (!Array.isArray(d.gifts)) d.gifts = [];
   /* v62. The joint 5 year plan, seeded once from the vision board with estimates, then yours to change. */
-  if (!d.fivePlan || typeof d.fivePlan !== 'object' || !Array.isArray(d.fivePlan.items)) d.fivePlan = { ...(d.fivePlan || {}), items: fivePlanSeed() };
+  if (!d.fivePlan || typeof d.fivePlan !== 'object' || !Array.isArray(d.fivePlan.items)) d.fivePlan = { ...(d.fivePlan || {}), items: fivePlanSeed(), _noHenStag: true };
+  /* v63. Hen and stag dos are paid by the friends, so the seeded estimates come out (once, own edits stay). */
+  if (!d.fivePlan._noHenStag){
+    d.fivePlan = { ...d.fivePlan, _noHenStag: true,
+      items: d.fivePlan.items.filter(x => !(x.est && (x.title === 'Hen do' || x.title === 'Stag do'))) };
+  }
   if (!d.giftSettings || typeof d.giftSettings !== 'object') d.giftSettings = {};
   if (!d.mortgageCalc || typeof d.mortgageCalc !== 'object') d.mortgageCalc = {};
   if (!Array.isArray(d.goals)) d.goals = [{ id:'goal-car-2028', name:'New car', icon:'🚗', target:25000, targetDate:'2028-06', saved:0, monthly:0 }];
@@ -5522,8 +5527,6 @@ function fivePlanSeed(){
     it('2027-10', 'Charlotte’s €10k towards the car', 'charlotte', 'cost', 10000, 'fun', { pair:'car10k' }),
     it('2027-10', 'Charlotte’s €10k towards the car', 'sven', 'income', 10000, 'fun', { pair:'car10k' }),
     it('2028-03', 'Partnership terms with a notary', 'joint', 'cost', 1500, 'us'),
-    it('2028-06', 'Hen do', 'charlotte', 'cost', 800, 'fun'),
-    it('2028-06', 'Stag do', 'sven', 'cost', 800, 'fun'),
     it('2028-07', 'Civil partnership and English pub party', 'joint', 'cost', 8000, 'us'),
     it('2029-01', 'Integration exams and naturalisation', 'charlotte', 'cost', 1500, 'dutch'),
     it('2029-09', 'Big long haul holiday', 'joint', 'cost', 6000, 'us'),
@@ -8185,7 +8188,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
   return (
     <div className="dash">
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>// v62</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>// v63</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
