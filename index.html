@@ -444,6 +444,25 @@
   .gift-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   .gift-flag{ font-size:18px; } .gift-who{ font-weight:600; font-size:13px; }
   .gift-out{ margin-top:6px; line-height:1.5; }
+  .fp-years{ display:grid; grid-template-columns:repeat(6, minmax(170px, 1fr)); gap:8px; overflow-x:auto; padding-bottom:4px; scroll-snap-type:x proximity; }
+  .fp-year{ background:var(--bg); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; min-width:0; scroll-snap-align:start; animation: secRise .5s var(--ease) both; }
+  .fp-yhead{ border-bottom:1px solid var(--rule); padding-bottom:6px; }
+  .fp-y{ font-family:var(--serif, Georgia, serif); font-size:26px; font-weight:600; line-height:1; }
+  .fp-items{ display:flex; flex-direction:column; gap:6px; flex:1; }
+  .fp-item{ background:var(--surface); border-radius:8px; padding:6px 8px; font-size:12.5px; border-left:3px solid var(--rule); transition: transform .18s var(--ease); }
+  .fp-item:hover{ transform:translateY(-1px); }
+  .fp-item.out{ border-left-color:rgba(162,73,43,.55); } .fp-item.in{ border-left-color:rgba(94,107,59,.6); }
+  .fp-item.link{ background:rgba(59,106,160,.06); }
+  .fp-ititle{ font-weight:600; line-height:1.3; }
+  .fp-imeta{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:3px; font-size:11.5px; }
+  .fp-imeta b{ margin-left:auto; }
+  .fp-who{ font-size:10px; font-weight:700; padding:1px 7px; border-radius:999px; letter-spacing:.02em; }
+  .fp-joint{ background:#E2ECDD; color:#2F4A2A; } .fp-sven{ background:#E3ECF7; color:#1F3A5F; } .fp-charlotte{ background:#F8E4E1; color:#6B2A22; }
+  .fp-foot{ border-top:1px solid var(--rule); padding-top:6px; }
+  .fp-hint{ background:rgba(185,138,46,.08); border:1px solid rgba(185,138,46,.35); border-radius:10px; padding:10px 12px; }
+  .fp-edit{ display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+  .fp-erow{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:var(--bg); border-radius:8px; padding:6px 8px; }
+  .fp-erow select, .fp-erow input[type="month"]{ font:inherit; font-size:12.5px; }
   .dcbox{ background:var(--bg); border-radius:10px; padding:10px 12px; margin:4px 0 8px; animation: secRise .4s var(--ease) both; }
   .salebox{ background:var(--bg); border-radius:10px; padding:6px 10px; margin:2px 0 6px; animation: secRise .4s var(--ease) both; }
   .salebox .kv:last-of-type{ border-bottom:none; }
@@ -818,6 +837,8 @@ function migrate(d){
       d.property = { ...d.property, mortgageBalance: Number(hm.value) || 0 };
   }
   if (!Array.isArray(d.gifts)) d.gifts = [];
+  /* v62. The joint 5 year plan, seeded once from the vision board with estimates, then yours to change. */
+  if (!d.fivePlan || typeof d.fivePlan !== 'object' || !Array.isArray(d.fivePlan.items)) d.fivePlan = { ...(d.fivePlan || {}), items: fivePlanSeed() };
   if (!d.giftSettings || typeof d.giftSettings !== 'object') d.giftSettings = {};
   if (!d.mortgageCalc || typeof d.mortgageCalc !== 'object') d.mortgageCalc = {};
   if (!Array.isArray(d.goals)) d.goals = [{ id:'goal-car-2028', name:'New car', icon:'🚗', target:25000, targetDate:'2028-06', saved:0, monthly:0 }];
@@ -5485,6 +5506,280 @@ function GiftsCard({ data, setData, lens }){
   );
 }
 
+/* ============================ v62 · the joint 5 year plan, in money ============================
+   The vision board (2026 to 2031) as cash flows. Plan items are costs and income with a month, a person and a
+   source: the plans pot (savings) or the investments. The London flat sale, the gifts and the house purchase are
+   linked in from their own cards, so nothing is typed twice. A month by month simulation shows whether the
+   plans pot stays above zero, and the items paid from investments, plus lasting monthly costs, move the FI date. */
+const FP_CATS = { us:['❤️','Us'], home:['🏡','Home'], money:['💶','Money'], work:['💼','Work'], dutch:['🇳🇱','Dutch life'], fun:['🚗','Car, health and fun'] };
+function fivePlanSeed(){
+  const it = (ym, title, who, kind, amount, cat, extra) => ({ id: uid(), ym, title, who, kind, amount, cur:'EUR', from:'savings', cat, est:true, ...(extra || {}) });
+  return [
+    it('2026-12', 'Thailand over New Year', 'joint', 'cost', 4000, 'us'),
+    it('2027-03', 'Dutch lessons to A2 and B1', 'charlotte', 'cost', 1200, 'dutch'),
+    it('2027-10', 'Sven’s car, Model 3 or BYD Seal', 'sven', 'cost', 38000, 'fun'),
+    it('2027-10', 'Golf trade-in', 'sven', 'income', 6000, 'fun'),
+    it('2027-10', 'Charlotte’s €10k towards the car', 'charlotte', 'cost', 10000, 'fun', { pair:'car10k' }),
+    it('2027-10', 'Charlotte’s €10k towards the car', 'sven', 'income', 10000, 'fun', { pair:'car10k' }),
+    it('2028-03', 'Partnership terms with a notary', 'joint', 'cost', 1500, 'us'),
+    it('2028-06', 'Hen do', 'charlotte', 'cost', 800, 'fun'),
+    it('2028-06', 'Stag do', 'sven', 'cost', 800, 'fun'),
+    it('2028-07', 'Civil partnership and English pub party', 'joint', 'cost', 8000, 'us'),
+    it('2029-01', 'Integration exams and naturalisation', 'charlotte', 'cost', 1500, 'dutch'),
+    it('2029-09', 'Big long haul holiday', 'joint', 'cost', 6000, 'us'),
+    it('2030-07', 'Moving and furnishing the house', 'joint', 'cost', 10000, 'home'),
+    it('2030-09', 'Our vizsla puppy', 'joint', 'cost', 2500, 'us'),
+    it('2030-09', 'Dog food, insurance and vet', 'joint', 'monthly', 150, 'us'),
+    it('2030-09', 'Home charger', 'sven', 'cost', 1500, 'home'),
+    it('2031-02', 'Eight Sleep Pod', 'joint', 'cost', 4500, 'home'),
+    it('2031-05', 'Garden sauna', 'joint', 'cost', 10000, 'home'),
+  ];
+}
+const FP_DEFAULTS = { saveM:{ sven:400, charlotte:500 }, reserve:{ sven:7000, charlotte:3000 }, endYear:2031 };
+function fivePlanSettings(data){
+  const p = data.fivePlan || {};
+  return { ...FP_DEFAULTS, ...p, saveM: { ...FP_DEFAULTS.saveM, ...(p.saveM || {}) }, reserve: { ...FP_DEFAULTS.reserve, ...(p.reserve || {}) }, items: p.items || [] };
+}
+const ymIdx = (y, m) => y * 12 + (m - 1);
+const ymOf = i => [Math.floor(i / 12), i % 12 + 1];
+const shortYM = i => { const a = ymOf(i); return new Intl.DateTimeFormat('en-GB', { month:'short' }).format(new Date(a[0], a[1] - 1, 1)) + ' ' + String(a[0]).slice(2); };
+
+function fivePlanModel(data, lens){
+  const P = fivePlanSettings(data), fx = (data.fx && data.fx.GBP) || 1.17;
+  const sh = who => lensShare(who === 'joint' ? 'joint' : who, lens, data);
+  const now = ymIdx(TODAY.getFullYear(), TODAY.getMonth() + 1), end = ymIdx(Number(P.endYear) || 2031, 12);
+  const events = [];      // {i, title, amt (signed, this lens's part), pot, cat, who, kind, link, from, id}
+  /* typed items */
+  P.items.forEach(x => {
+    const ym = ymParts(x.ym, TODAY.getFullYear(), 6), i = ymIdx(ym[0], ym[1]), s = sh(x.who);
+    if (!(s > 0)) return;
+    if (x.pair && lens === 'ours') return;          // money between the two of you nets out for the household
+    const base = (Number(x.amount) || 0) * (x.cur === 'GBP' ? fx : 1) * s;
+    events.push({ id: x.id, i, title: x.title, cat: x.cat || 'us', who: x.who, kind: x.kind, from: x.from || 'savings', est: !!x.est,
+      amt: x.kind === 'income' ? base : -base, monthly: x.kind === 'monthly' });
+  });
+  /* the London flat sale */
+  const sale = chSale(data), sc = lensShare('charlotte', lens, data);
+  if (sale.active && sc > 0){
+    const i = ymIdx(sale.saleYear, sale.saleMonth);
+    const cash = (sale.promised + sale.ownUse + sale.topUp) * sc;
+    if (cash > 0) events.push({ id:'flat-cash', i, title:'London flat sale, kept as cash', cat:'money', who:'charlotte', kind:'income', from:'savings', link:true, amt: cash });
+    if (sale.toHome > 0) events.push({ id:'flat-home', i, title:'London flat sale, for the house', cat:'home', who:'charlotte', kind:'income', from:'home', link:true, amt: sale.toHome * sc });
+    if (sale.toInvest > 0) events.push({ id:'flat-inv', i, title:'London flat sale, invested', cat:'money', who:'charlotte', kind:'income', from:'invest', link:true, amt: sale.toInvest * sc, inPlan:true });
+  }
+  /* gifts from the gifts card */
+  if ((data.gifts || []).length) giftLedger(data).rows.filter(r => r.future).forEach(r => {
+    const v = giftNetFor(r, lens); if (!(v > 0.5)) return;
+    const to = r.use === 'home' ? 'home' : r.use === 'invest' ? 'invest' : r.use === 'mortgage' ? 'mortgage' : 'savings';
+    events.push({ id:'gift-' + r.id, i: ymIdx(r.y, r.m), title: (r.uk ? 'Gift from Charlotte’s parents' : 'Gift from Sven’s parents'), cat:'money',
+      who: r.to, kind:'income', from: to, link:true, amt: v, inPlan: to === 'invest' });
+  });
+  /* the house, from the mortgage calculator */
+  const m = mortgageModel(data), mode = m.s.mode;
+  const hShare = mode === 'joint' ? lensShare('joint', lens, data) : lensShare(mode, lens, data);
+  const hi = ymIdx(m.year, m.month);
+  let house = null;
+  if (hShare > 0 && m.s.price > 0){
+    house = { i: hi, price: m.price, loan: m.loan, short: m.short, own: m.own, deltaM: (m.netM - m.nowNetM) * hShare, extraOwn: (Number(m.s.extraOwn) || 0) * hShare };
+    events.push({ id:'house', i: hi, title:'Buy our house in Arnhem · ' + fmt0(m.price), cat:'home', who: mode === 'joint' ? 'joint' : mode, kind:'cost', from:'savings',
+      link:true, amt: -house.extraOwn, house:true, homeUse:true });
+  }
+  /* month by month */
+  const saveM = (Number(P.saveM.sven) || 0) * lensShare('sven', lens, data) + (Number(P.saveM.charlotte) || 0) * lensShare('charlotte', lens, data);
+  const reserve = (Number(P.reserve.sven) || 0) * lensShare('sven', lens, data) + (Number(P.reserve.charlotte) || 0) * lensShare('charlotte', lens, data);
+  const startSavings = lensTotals(data, lens).savings;
+  let pot = startSavings - reserve, home = 0, low = { v: Infinity, i: now };
+  const rows = [], byYear = {};
+  const yr = y => (byYear[y] = byYear[y] || { y, out:0, inn:0, fromInv:0, items:[], end:0, home:0 });
+  for (let i = now; i <= end; i++){
+    const y = ymOf(i)[0], Y = yr(y);
+    pot += saveM;
+    events.filter(e => e.monthly && i >= e.i).forEach(e => { pot += e.amt; Y.out -= e.amt; });
+    if (house && i > house.i) pot -= house.deltaM;
+    events.filter(e => !e.monthly && e.i === i).forEach(e => {
+      if (e.from === 'savings'){ pot += e.amt; if (e.amt < 0) Y.out -= e.amt; else Y.inn += e.amt; }
+      else if (e.from === 'home') home += e.amt;
+      else if (e.from === 'invest' && e.amt < 0) Y.fromInv -= e.amt;
+      if (e.house) home = 0;
+    });
+    if (pot < low.v) low = { v: pot, i };
+    rows.push({ i, label: shortYM(i), pot: Math.round(pot), home: Math.round(home) });
+    Y.end = pot; Y.home = home;
+  }
+  events.filter(e => !e.monthly && e.i >= now && e.i <= end).forEach(e => yr(ymOf(e.i)[0]).items.push(e));
+  events.filter(e => e.monthly && e.i <= end).forEach(e => yr(Math.max(ymOf(e.i)[0], ymOf(now)[0])).items.push(e));
+  Object.keys(byYear).forEach(k => byYear[k].items.sort((a, b) => a.i - b.i));
+  const years = Object.keys(byYear).map(Number).sort().map(k => byYear[k]);
+  const totalCost = events.filter(e => e.amt < 0 && !e.monthly && !e.house && e.i >= now && e.i <= end).reduce((t, e) => t - e.amt, 0);
+  const fromInv = events.filter(e => e.amt < 0 && e.from === 'invest' && e.i >= now).reduce((t, e) => t - e.amt, 0);
+  const monthlyLasting = events.filter(e => e.monthly).reduce((t, e) => t - e.amt, 0);
+  /* how much more a month would keep the pot above zero */
+  let fix = 0;
+  if (low.v < 0){ const n = Math.max(1, low.i - now + 1); fix = Math.ceil(-low.v / n / 10) * 10; }
+  return { P, events, rows, years, low, fix, saveM, reserve, startSavings, totalCost, fromInv, monthlyLasting, house, m, now, end, hShare };
+}
+/* The plan's effect on the FI date: items paid from investments come out of the pot, lasting monthly costs raise spend. */
+function fivePlanFi(data, lens, model){
+  const plan = planFor(data, lens);
+  const base = simulate(plan.pot, plan.fp, plan.g, plan.infl);
+  const out = model.events.filter(e => !e.monthly && e.from === 'invest' && e.amt < 0 && !e.inPlan)
+    .map(e => { const a = ymOf(e.i); return { year: a[0], when: a[0] + (a[1] - 0.5) / 12, amount: e.amt, label: e.title }; });
+  const fpX = { ...plan.fp, lumpSums: (plan.fp.lumpSums || []).concat(out), annualWithdrawal: (Number(plan.fp.annualWithdrawal) || 0) + model.monthlyLasting * 12 };
+  const alt = simulate(plan.pot, fpX, plan.g, plan.infl);
+  return { base, alt, months: (base.fireAgeX !== null && alt.fireAgeX !== null) ? (alt.fireAgeX - base.fireAgeX) * 12 : null };
+}
+
+function FivePlanCard({ data, setData, lens }){
+  const md = fivePlanModel(data, lens), P = md.P;
+  const setP = patch => setData({ ...data, fivePlan: { ...(data.fivePlan || {}), ...patch } });
+  const setItems = items => setP({ items });
+  const upd = (id, patch) => setItems(P.items.map(x => x.id === id ? { ...x, ...patch, est: false } : x));
+  const add = () => setItems(P.items.concat([{ id: uid(), ym: (TODAY.getFullYear() + 1) + '-06', title:'New plan', who:'joint', kind:'cost', amount:1000, cur:'EUR', from:'savings', cat:'us' }]));
+  const fi = useDeferred(() => fivePlanFi(data, lens, md), JSON.stringify([data.fivePlan, data.gifts, data.mortgageCalc, data.fireParams, data.assets, lens]));
+  const [edit, setEdit] = useState(false);
+  const who = lens === 'ours' ? 'the two of you' : lens === 'charlotte' ? 'Charlotte' : 'you';
+  const lowNeg = md.low.v < 0;
+  const yMax = Math.max.apply(null, md.years.map(y => Math.abs(y.end)).concat([1]));
+  const ageOf = (y, w) => w === 'sven' ? y - 1998 : y - 1997;
+  const tip = o => {
+    if (!o || !o.active || !o.payload || !o.payload.length) return null;
+    const r = o.payload[0].payload, ev = md.events.filter(e => e.i === r.i && !e.monthly);
+    return (
+      <div className="tipbox">
+        <div style={{fontWeight:700, marginBottom:3}}>{r.label}</div>
+        <div>Plans pot <b className={'num ' + (r.pot < 0 ? 'red' : '')}>{fmt0(r.pot)}</b></div>
+        {r.home > 0 && <div>Held for the house <b className="num">{fmt0(r.home)}</b></div>}
+        {ev.map(e => <div key={e.id} className="dim">{(FP_CATS[e.cat] || FP_CATS.us)[0]} {e.title} {e.amt < 0 ? '−' : '+'}{fmt0(Math.abs(e.amt))}</div>)}
+      </div>
+    );
+  };
+  const ukIn = y => (data.gifts || []).some(g => g.from === 'uk' && /^(\d{4})/.test(g.date || '') && parseInt(g.date, 10) === y);
+  const addGift = g => setData({ ...data, gifts: (data.gifts || []).concat([{ id: uid(), from:'uk', ...g }]) });
+  const chip = w => <span className={'fp-who fp-' + w}>{w === 'joint' ? 'Us' : w === 'sven' ? 'Sven' : 'Charlotte'}</span>;
+  return (
+    <div className="card">
+      <div className="spread" style={{flexWrap:'wrap', gap:8}}>
+        <h2 style={{margin:0}}>🗺 Our 5 year plan, in money</h2>
+        <span className="chip">{lens === 'ours' ? 'household' : lens === 'charlotte' ? 'Charlotte · joint items for her share' : 'Me · joint items for my share'}</span>
+      </div>
+      <div className="sub mb">The vision board for 2026 to {P.endYear}, turned into cash flows for {who}. Plans are paid from a plans pot, your savings above the emergency reserve plus what goes in each month, or from the investments. The flat sale, the gifts and the house come straight from their own cards.</div>
+
+      <div className="grid3">
+        <div className="statbox big">
+          <div className="mono-lab">Plans to pay for</div>
+          <div className="sv"><CountUp value={md.totalCost} format={fmt0}/></div>
+          <div className="sub">one-offs until {P.endYear}{md.monthlyLasting > 0 ? ' · plus ' + fmt0(md.monthlyLasting) + ' a month that stays' : ''}</div>
+        </div>
+        <div className="statbox big">
+          <div className="mono-lab">Lowest point of the plans pot</div>
+          <div className="sv" style={{color: lowNeg ? 'var(--red)' : 'var(--green)'}}><CountUp value={md.low.v} format={fmt0}/></div>
+          <div className="sub">{shortYM(md.low.i)}{lowNeg ? ' · put about ' + fmt0(md.fix) + ' a month more aside, or pay something from investments' : ' · every plan is covered from savings'}</div>
+        </div>
+        <div className="statbox big">
+          <div className="mono-lab">Effect on the FI date</div>
+          {!fi ? <div className="sv dim">…</div> : <div className="sv" style={{fontSize:21}}>{fi.months === null ? 'beyond the horizon' : Math.abs(fi.months) < 0.5 ? <span className="green">no change</span> : <span className={fi.months > 0 ? 'red' : 'green'}>{spanTxt(fi.months)} {fi.months > 0 ? 'later' : 'sooner'}</span>}</div>}
+          <div className="sub">{md.fromInv > 0 ? fmt0(md.fromInv) + ' taken from investments' : 'nothing taken from investments'}{md.monthlyLasting > 0 ? ', lasting costs raise the spend' : ''}</div>
+        </div>
+      </div>
+
+      <div className="fp-years mt">
+        {md.years.map((y, k) => (
+          <div key={y.y} className="fp-year" style={{animationDelay: (k * 0.06) + 's'}}>
+            <div className="fp-yhead">
+              <div className="fp-y">{y.y}</div>
+              <div className="mono-lab"><span style={{color:'#B4574A'}}>C {ageOf(y.y, 'charlotte')}</span> · <span style={{color:'#3B6AA0'}}>S {ageOf(y.y, 'sven')}</span></div>
+            </div>
+            <div className="fp-items">
+              {y.items.length === 0 && <div className="small dim">Nothing that costs money</div>}
+              {y.items.map(e => (
+                <div key={e.id + '-' + e.i} className={'fp-item' + (e.link ? ' link' : '') + (e.amt < 0 ? ' out' : ' in')}>
+                  <div className="fp-ititle"><span>{(FP_CATS[e.cat] || FP_CATS.us)[0]}</span> {e.title}{e.link ? ' 🔗' : ''}</div>
+                  <div className="fp-imeta">{chip(e.who)}<span className="dim">{shortYM(e.i)}{e.monthly ? ' on' : ''}</span>
+                    {!(e.house && Math.abs(e.amt) < 0.5) && <b className={'num ' + (e.amt < 0 ? 'red' : 'green')}>{e.amt < 0 ? '−' : '+'}{fmt0(Math.abs(e.amt))}{e.monthly ? '/mo' : ''}</b>}</div>
+                  {(e.from === 'invest' || e.from === 'home') && <div className="small dim">{e.from === 'home' ? 'held for the house' : e.amt < 0 ? 'paid from investments' : 'goes into investments'}</div>}
+                  {e.house && md.house && <div className="small dim">own money {fmt0(md.m.own)}{md.house.extraOwn > 0 ? ', ' + fmt0(md.house.extraOwn) + ' from savings' : ', from the flat, gifts and Orchislaan'} · mortgage {fmt0(md.house.loan)}{md.house.short > 0 ? <span className="red"> · {fmt0(md.house.short)} short</span> : ''}{md.house.deltaM ? ' · ' + (md.house.deltaM > 0 ? '+' : '−') + fmt0(Math.abs(md.house.deltaM)) + '/mo net after' : ''}</div>}
+                </div>
+              ))}
+            </div>
+            <div className="fp-foot">
+              <div className="mono-lab">Plans pot, end of {y.y}</div>
+              <div className={'num ' + (y.end < 0 ? 'red' : '')} style={{fontWeight:700}}>{fmt0(y.end)}</div>
+              <div className="oddsbar"><div className="growbar" style={{width: Math.max(2, Math.min(100, Math.abs(y.end) / yMax * 100)) + '%', background: y.end < 0 ? 'var(--red)' : 'var(--green)'}}/></div>
+              {y.home > 0 && <div className="small dim" style={{marginTop:4}}>{fmt0(y.home)} held for the house</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <h4 style={{margin:'16px 0 4px'}}>The plans pot, month by month</h4>
+      <div style={{width:'100%', height:240}}>
+        <ResponsiveContainer>
+          <ComposedChart data={md.rows} margin={{top:8, right:10, left:4, bottom:0}}>
+            <defs><linearGradient id="fpg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--green)" stopOpacity={0.45}/><stop offset="100%" stopColor="var(--green)" stopOpacity={0.04}/>
+            </linearGradient></defs>
+            <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3"/>
+            <XAxis dataKey="label" tick={{fontSize:10, fill:'var(--muted)'}} interval={5}/>
+            <YAxis tickFormatter={kEur} tick={{fontSize:11, fill:'var(--muted)'}} width={52}/>
+            <Tooltip content={tip}/>
+            <ReferenceLine y={0} stroke="var(--red)" strokeDasharray="4 4"/>
+            <Area type="stepAfter" dataKey="pot" name="Plans pot" stroke="var(--green)" strokeWidth={2} fill="url(#fpg)" animationDuration={1100}/>
+            <Line type="stepAfter" dataKey="home" name="Held for the house" stroke="var(--blue)" strokeWidth={1.8} strokeDasharray="5 3" dot={false} animationDuration={1300} animationBegin={250}/>
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="row small" style={{gap:14, flexWrap:'wrap', marginTop:4}}>
+        <span><i className="lg" style={{background:'var(--green)'}}/>plans pot, savings above the reserve</span>
+        <span><i className="lg" style={{background:'var(--blue)'}}/>flat money and gifts held for the house</span>
+      </div>
+
+      <div className="form-grid mt">
+        {lensShare('sven', lens, data) > 0 && <label className="fld">Sven puts aside a month<NumInput value={P.saveM.sven} step={50} width={90} onChange={v => setP({ saveM: { ...P.saveM, sven: v } })}/></label>}
+        {lensShare('charlotte', lens, data) > 0 && <label className="fld">Charlotte puts aside a month<NumInput value={P.saveM.charlotte} step={50} width={90} onChange={v => setP({ saveM: { ...P.saveM, charlotte: v } })}/></label>}
+        {lensShare('sven', lens, data) > 0 && <label className="fld">Sven’s emergency reserve, kept apart<NumInput value={P.reserve.sven} step={500} width={90} onChange={v => setP({ reserve: { ...P.reserve, sven: v } })}/></label>}
+        {lensShare('charlotte', lens, data) > 0 && <label className="fld">Charlotte’s emergency reserve<NumInput value={P.reserve.charlotte} step={500} width={90} onChange={v => setP({ reserve: { ...P.reserve, charlotte: v } })}/></label>}
+      </div>
+      <div className="sub">Starts from {fmt0(md.startSavings)} in savings today, minus {fmt0(md.reserve)} reserve. The monthly amounts are on top of what you already invest each month, which stays as it is in the FI plan.</div>
+
+      {(!ukIn(2028) || !ukIn(2029)) && <div className="fp-hint mt">
+        <div style={{fontWeight:600, marginBottom:6}}>🎁 The vision board has two gifts the gifts card does not have yet</div>
+        <div className="row" style={{gap:8, flexWrap:'wrap'}}>
+          {!ukIn(2028) && <button className="btn" onClick={() => addGift({ to:'both', amount:10000, date:'2028-07', use:'spend', wedding:true })}>+ £10k from Sheila, Phil and Nanny, civil partnership 2028</button>}
+          {!ukIn(2029) && <button className="btn" onClick={() => addGift({ to:'charlotte', amount:175000, date:'2029-06', use:'home' })}>+ £175k from Sheila and Phil, downsizing 2029</button>}
+        </div>
+        <div className="sub">£175k is the middle of £150k to £200k. A civil partnership counts as a wedding for the UK gift allowance.</div>
+      </div>}
+      <div className="sub mt">🔒 The job freeze from mid 2028 until the mortgage is signed matters to the lender: a new employer before signing needs a signed statement of intent and can lower what you may borrow. The promotion from December 2026 already sits in the FI plan.</div>
+
+      <div className="spread mt" style={{flexWrap:'wrap', gap:8}}>
+        <h4 style={{margin:0}}>Plan items</h4>
+        <button className="btn" onClick={() => setEdit(!edit)}>{edit ? 'Done' : '✏️ Edit amounts and dates'}</button>
+      </div>
+      {edit && <div className="fp-edit reveal-in">
+        {P.items.slice().sort((a, b) => (a.ym || '').localeCompare(b.ym || '')).map(x => (
+          <div key={x.id} className="fp-erow">
+            <input type="month" value={x.ym || ''} onChange={e => upd(x.id, { ym: e.target.value })}/>
+            <input value={x.title || ''} onChange={e => upd(x.id, { title: e.target.value })} style={{flex:'1 1 180px', minWidth:0}}/>
+            <select value={x.who} onChange={e => upd(x.id, { who: e.target.value })}><option value="joint">Us</option><option value="sven">Sven</option><option value="charlotte">Charlotte</option></select>
+            <select value={x.kind} onChange={e => upd(x.id, { kind: e.target.value })}><option value="cost">Cost</option><option value="monthly">Monthly cost</option><option value="income">Money in</option></select>
+            <NumInput value={x.amount} step={100} width={95} onChange={v => upd(x.id, { amount: v })}/>
+            <select value={x.cur || 'EUR'} onChange={e => upd(x.id, { cur: e.target.value })}><option value="EUR">€</option><option value="GBP">£</option></select>
+            <select value={x.from || 'savings'} onChange={e => upd(x.id, { from: e.target.value })}><option value="savings">{x.kind === 'income' ? 'into savings' : 'from savings'}</option><option value="invest">{x.kind === 'income' ? 'into investments' : 'from investments'}</option></select>
+            <select value={x.cat || 'us'} onChange={e => upd(x.id, { cat: e.target.value })}>{Object.keys(FP_CATS).map(k => <option key={k} value={k}>{FP_CATS[k][0]} {FP_CATS[k][1]}</option>)}</select>
+            {x.est && <span className="chip" title="My estimate, change it to your own figure">estimate</span>}
+            <button className="btn" style={{padding:'2px 9px'}} onClick={() => setItems(P.items.filter(z => z.id !== x.id))}>🗑</button>
+          </div>
+        ))}
+        <div className="row" style={{gap:8, marginTop:8, flexWrap:'wrap'}}>
+          <button className="btn" onClick={add}>+ Add a plan</button>
+          <label className="row small" style={{gap:6, alignItems:'center'}}>Plan runs to <NumInput value={P.endYear} step={1} width={70} onChange={v => setP({ endYear: v })}/></label>
+        </div>
+      </div>}
+      <div className="sub mt">Amounts marked estimate are my first guesses from the vision board, so change them to your own. The house date and price follow the mortgage calculator, the flat money follows Charlotte’s sale plan, and the gifts follow the gifts card.</div>
+    </div>
+  );
+}
+
 function PropertyTab({ data, setData, lens = 'sven' }){
   const p = data.property;
   const showSven = lensMatch('sven', lens);
@@ -5497,6 +5792,7 @@ function PropertyTab({ data, setData, lens = 'sven' }){
           : otherProps.map(a => <RentalPropertyCard key={a.id} a={a} data={data} setData={setData}/>)}
         <MortgageCard data={data} setData={setData}/>
         <GiftsCard data={data} setData={setData} lens={lens}/>
+        <FivePlanCard data={data} setData={setData} lens={lens}/>
       </div>
     );
   }
@@ -5689,6 +5985,7 @@ function PropertyTab({ data, setData, lens = 'sven' }){
 
       <MortgageCard data={data} setData={setData}/>
       <GiftsCard data={data} setData={setData} lens={lens}/>
+      <FivePlanCard data={data} setData={setData} lens={lens}/>
 
       <div className="card" style={{borderStyle:'dashed', padding:'12px 16px'}}>
         <span className="small muted">🇬🇧 Charlotte's London flat (separate GBP asset{chFlat && chFlat.rentGBP ? ', rented out at ' + gbpfmt(chFlat.rentGBP) + '/month gross' : ''}). Tracked separately, not included in this model.</span>
@@ -7888,7 +8185,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
   return (
     <div className="dash">
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>// v61</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>// v62</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
