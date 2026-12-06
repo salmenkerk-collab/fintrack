@@ -444,6 +444,9 @@
   .gift-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   .gift-flag{ font-size:18px; } .gift-who{ font-weight:600; font-size:13px; }
   .gift-out{ margin-top:6px; line-height:1.5; }
+  .salebox{ background:var(--bg); border-radius:10px; padding:6px 10px; margin:2px 0 6px; animation: secRise .4s var(--ease) both; }
+  .salebox .kv:last-of-type{ border-bottom:none; }
+  .sub-kv .k{ padding-left:12px; display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .giftrow select, .giftrow input[type="month"], .form-grid input[type="month"], .form-grid select{ font:inherit; font-size:13px; }
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation:none !important; transition:none !important; }
@@ -4159,7 +4162,16 @@ function mortgageModel(data, over){
   const buyers = [];
   if (withS) buyers.push({ id:'sven', name:'Sven', age: ageOn(fp.birthYear, fp.birthMD, purchaseDate), starter: !!s.starterSven });
   if (withC) buyers.push({ id:'charlotte', name:'Charlotte', age: ageOn(cp.birthYear, cp.birthMD, purchaseDate), starter: !!s.starterCh });
-  const homeSale = (withS && s.sellHome) ? Math.max(0, (p.value || 0) * (1 - (Number(s.sellCostsPct) || 0) / 100) - (p.mortgageBalance || 0)) : 0;
+  /* Orchislaan on the transfer date: value grown if appreciation is on, the mortgage paid down month by month
+     (plus any overpayment), selling costs taken off. What is left is the overwaarde that goes into the new home. */
+  const monthsTo = Math.max(0, (year - TODAY.getFullYear()) * 12 + (ym[1] - (TODAY.getMonth() + 1)));
+  const hsValue = (p.value || 0) * (p.appreciation ? Math.pow(1.02, monthsTo / 12) : 1);
+  const hsCosts = hsValue * (Number(s.sellCostsPct) || 0) / 100;
+  const hsBalNow = p.mortgageBalance || 0;
+  const hsBal = balanceAfterMonths(hsBalNow, Number(p.interestRate) || 3, MORTGAGE_PAYMENT, Number(data.mortgageOverpayment) || 0, monthsTo);
+  const hsNet = hsValue - hsCosts - hsBal;
+  const homeSale = (withS && s.sellHome) ? Math.max(0, hsNet) : 0;
+  const hs = { months: monthsTo, value: hsValue, costs: hsCosts, balNow: hsBalNow, bal: hsBal, repaid: hsBalNow - hsBal, net: hsNet, grown: !!p.appreciation };
   const sale = chSale(data);
   const flatHome = (withC && s.useFlat && sale.active) ? sale.toHome : 0;
   const gl = giftLedger(data);
@@ -4205,7 +4217,7 @@ function mortgageModel(data, over){
   const sens = [-1, 0, 1].map(d => { const rt = Math.max(0.5, rate + d); return { d, rate: rt, max: maxAt(rt).max, pay: payOf(L, rt) }; });
   return { s, R, year, month: ym[1], withS, withC, single, gS, gC, income, debtS, debtM, rate, term, price, labelBonus, singleBonus, M,
     buyers: A.buyers, transferTax: A.transferTax, nhgFee: A.nhgFee, nhgOk: A.nhgOk, otherCosts, total: A.total, need: A.need, cap: A.cap,
-    loan: L, short: A.short, spare: A.spare, maxPrice, own, homeSale, flatHome, giftHome, giftRows, extraOwn, sale,
+    loan: L, short: A.short, spare: A.spare, maxPrice, own, homeSale, hs, flatHome, giftHome, giftRows, extraOwn, sale,
     grossM, netM, years, totalInterest, ewfY, hra, nowNetM, nowGrossM: MORTGAGE_PAYMENT, sens, ltv: price > 0 ? L / price * 100 : 0 };
 }
 /* What the new home does to the FI date of the people buying it. */
@@ -5188,7 +5200,14 @@ function MortgageCard({ data, setData }){
         </div>
         <div>
           <h4 style={{margin:'0 0 6px'}}>Where the money comes from</h4>
-          {m.withS && <div className="kv"><span className="k">Orchislaan, after selling <span className="dim small">today’s value and balance, {pct1(Number(s.sellCostsPct) || 0)} costs</span></span><span className="v">{fmt0(m.homeSale)}</span></div>}
+          {m.withS && s.sellHome && <div className="salebox">
+            <div className="kv"><span className="k">Orchislaan, sold {fmtYM(m.year, m.month)} <span className="dim small">{m.hs.grown ? 'value +2% a year' : 'today’s value'}</span></span><span className="v">{fmt0(m.hs.value)}</span></div>
+            <div className="kv sub-kv"><span className="k">Selling costs, {pct1(Number(s.sellCostsPct) || 0)} <NumInput value={s.sellCostsPct} step={0.25} width={64} suffix="%" onChange={v => set({ sellCostsPct: v })}/></span><span className="v">−{fmt0(m.hs.costs)}</span></div>
+            <div className="kv sub-kv"><span className="k">Mortgage left to repay <span className="dim small">{fmt0(m.hs.balNow)} today, {fmt0(m.hs.repaid)} paid off by then</span></span><span className="v red">−{fmt0(m.hs.bal)}</span></div>
+            <div className="kv"><span className="k" style={{fontWeight:700}}>Overwaarde into the new home</span><span className={'v ' + (m.hs.net >= 0 ? 'green' : 'red')} style={{fontWeight:800}}>{fmt0(m.hs.net)}</span></div>
+            {m.hs.net < 0 && <div className="sub red">The sale does not cover the mortgage. The gap has to come from savings, and is counted as zero here.</div>}
+          </div>}
+          {m.withS && !s.sellHome && <div className="kv"><span className="k">Orchislaan <span className="dim small">kept, not sold</span></span><span className="v">€ 0</span></div>}
           {m.withC && <div className="kv"><span className="k">London flat, the part for a home <span className="dim small">{m.sale.active ? 'from her sale plan' : 'no sale planned'}</span></span><span className="v">{fmt0(m.flatHome)}</span></div>}
           <div className="kv"><span className="k">Gifts marked for the home <span className="dim small">{m.giftRows.length ? m.giftRows.length + ' in the gifts card' : 'none yet'}</span></span><span className="v">{fmt0(m.giftHome)}</span></div>
           <div className="kv"><span className="k">Other savings you put in</span><span className="v"><NumInput value={s.extraOwn} step={1000} width={100} onChange={v => set({ extraOwn: v })}/></span></div>
@@ -7809,7 +7828,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
   return (
     <div className="dash">
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>// v59</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>// v60</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
