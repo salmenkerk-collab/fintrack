@@ -444,6 +444,7 @@
   .gift-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   .gift-flag{ font-size:18px; } .gift-who{ font-weight:600; font-size:13px; }
   .gift-out{ margin-top:6px; line-height:1.5; }
+  .dcbox{ background:var(--bg); border-radius:10px; padding:10px 12px; margin:4px 0 8px; animation: secRise .4s var(--ease) both; }
   .salebox{ background:var(--bg); border-radius:10px; padding:6px 10px; margin:2px 0 6px; animation: secRise .4s var(--ease) both; }
   .salebox .kv:last-of-type{ border-bottom:none; }
   .sub-kv .k{ padding-left:12px; display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -2347,7 +2348,9 @@ function PeopleFireView({ data, setData, lens, setTab }){
     const a = age != null ? age : retireAge;
     if (id === 'sven' && svenFromMe)   // same streams as the Me tab, kept at that stop age, AOW only when on
       return pensionStreamsFor(fp, a).reduce((t, x) => t + x.gross, 0) * pensionNetFactor(fp);
-    const pp = pen[id] || {}; return ((pp.safeNet || 0) + (pp.employerNet || 0) * factor) * 12;
+    const pp = pen[id] || {};
+    if (id === 'charlotte'){ const ce = chEmployerPension(data, a); if (ce.on) return (pp.safeNet || 0) * 12 + ce.keptNetY; }
+    return ((pp.safeNet || 0) + (pp.employerNet || 0) * factor) * 12;
   };
   const penNetAt = age => penOn ? people.reduce((s,pp) => s + penPerson(pp[0], age), 0) : 0;
   const pensionNetY = penNetAt(retireAge);
@@ -2479,7 +2482,9 @@ function PeopleFireView({ data, setData, lens, setTab }){
                 <div key={id} style={{marginBottom:8}}>
                   <div style={{fontWeight:700, marginBottom:4}}>{pp[1]} <span className="dim small">· rough, unverified</span></div>
                   <div className="kv"><span className="k">AOW + locked</span><span className="v"><NumInput value={pd.safeNet || 0} step={25} width={90} onChange={v => setPen(id,'safeNet',v)} suffix="/mnd"/></span></div>
-                  <div className="kv"><span className="k">Current employer</span><span className="v"><NumInput value={pd.employerNet || 0} step={50} width={90} onChange={v => setPen(id,'employerNet',v)} suffix="/mnd"/></span></div>
+                  {id === 'charlotte' && chEmployerPension(data, retireAge).on
+                    ? <div className="kv"><span className="k">Embla Medical, from contributions <span className="dim small">set in the Ours view</span></span><span className="v">{fmt0(chEmployerPension(data, retireAge).keptNetY / 12)}/mnd</span></div>
+                    : <div className="kv"><span className="k">Current employer</span><span className="v"><NumInput value={pd.employerNet || 0} step={50} width={90} onChange={v => setPen(id,'employerNet',v)} suffix="/mnd"/></span></div>}
                   <div className="kv"><span className="k">→ counts as</span><span className="v green">{fmt0(penPerson(id))}/yr</span></div>
                 </div>
               );
@@ -2901,6 +2906,7 @@ function HouseholdFireView({ data, setData, setTab }){
   const setFP = (k, v) => setData({ ...data, fireParams: { ...fp, [k]: v } });
   const pen = fp.pension || {};
   const setPen = (k, v) => setData({ ...data, fireParams: { ...fp, pension: { ...pen, charlotte: { ...(pen.charlotte || {}), [k]: v } } } });
+  const setDc = (k, v) => setPen('dc', { ...(((pen.charlotte || {}).dc) || {}), [k]: v });
   const setPenTop = (k, v) => setData({ ...data, fireParams: { ...fp, pension: { ...pen, [k]: v } } });
   const svenM = Number(fp.monthlyContribution) || 0, chM = Number(fp.charlotteContribution) || 0;
   const incomeM = ((data.income || {}).sven || 0) + ((data.income || {}).charlotte || 0);
@@ -3024,10 +3030,30 @@ function HouseholdFireView({ data, setData, setTab }){
             <div className="kv"><span className="k">Stopping at {hf.targetAge}, bruto</span><span className="v">{fmt0(pensionStreamsFor(fp, hf.targetAge).reduce((t, x) => t + x.gross, 0))}/yr</span></div>
           </div>
           <div>
-            <div style={{fontWeight:700, marginBottom:4}}>Charlotte <span className="dim small">· rough until her overview is in</span></div>
+            <div style={{fontWeight:700, marginBottom:4}}>Charlotte <span className="dim small">· Embla Medical pension worked out below</span></div>
             <div className="kv"><span className="k">State pensions and locked pots, net</span><span className="v"><NumInput value={(pen.charlotte || {}).safeNet || 0} step={25} width={90} suffix="/mnd" onChange={v => setPen('safeNet', v)}/></span></div>
-            <div className="kv"><span className="k">Current employer if she works on, net</span><span className="v"><NumInput value={(pen.charlotte || {}).employerNet || 0} step={50} width={90} suffix="/mnd" onChange={v => setPen('employerNet', v)}/></span></div>
-            <div className="kv"><span className="k">Share kept when stopping early</span><span className="v"><NumInput value={pen.accrualFactor != null ? pen.accrualFactor : 60} step={5} width={64} suffix="%" onChange={v => setPenTop('accrualFactor', v)}/></span></div>
+            <label className="row small" style={{gap:8, cursor:'pointer', margin:'6px 0'}}>
+              <input type="checkbox" checked={plan.chEmp.on} onChange={e => setDc('on', e.target.checked)}/> Work out the Embla Medical pension from contributions</label>
+            {plan.chEmp.on ? <div className="dcbox">
+              <div className="form-grid">
+                <label className="fld">Embla pays<NumInput value={plan.chEmp.empPct} step={0.5} width={70} suffix="%" onChange={v => setDc('employerPct', v)}/></label>
+                <label className="fld">She pays<NumInput value={plan.chEmp.ownPct} step={0.5} width={70} suffix="%" onChange={v => setData({ ...data, fireParams: { ...fp, charlotteProfile: { ...(fp.charlotteProfile || {}), pensionPct: v } } })}/></label>
+                <label className="fld">AOW offset<NumInput value={plan.chEmp.dc.franchise} step={250} width={90} onChange={v => setDc('franchise', v)}/></label>
+                <label className="fld">Return above inflation<NumInput value={plan.chEmp.dc.realReturn} step={0.25} width={70} suffix="%" onChange={v => setDc('realReturn', v)}/></label>
+                <label className="fld">Pot she already has<NumInput value={plan.chEmp.dc.existingPot} step={500} width={90} onChange={v => setDc('existingPot', v)}/></label>
+              </div>
+              {plan.ch.cp.ruling30 && <div className="row small" style={{gap:10, marginTop:8, alignItems:'center', flexWrap:'wrap'}}>
+                <span className="muted">With the 30% ruling the scheme counts</span>
+                <Seg value={plan.chEmp.dc.base === 'taxed' ? 'taxed' : 'full'} onChange={v => setDc('base', v)} options={[['full', 'her full salary'], ['taxed', 'only the taxed 70%']]}/>
+              </div>}
+              <div className="kv mt"><span className="k">Into the pot each year <span className="dim small">{pct1(plan.chEmp.empPct + plan.chEmp.ownPct)} of {fmt0(plan.chEmp.pensionBase)} pension base</span></span><span className="v">{fmt0(plan.chEmp.contribY)}</span></div>
+              <div className="kv"><span className="k">If she works on until {plan.chEmp.startAge}</span><span className="v">{fmt0(plan.chEmp.fullNetY / 12)}/mnd net</span></div>
+              <div className="kv"><span className="k">Stopping with you, she is {Math.round(plan.chStopAge)} <span className="dim small">keeps {pct1(plan.chEmp.share * 100)}, the pot grows on</span></span><span className="v green">{fmt0(plan.chEmp.keptNetY / 12)}/mnd net</span></div>
+              <div className="sub">Salary {fmt0(plan.chEmp.gross)} from her profile in the Charlotte view. Paid from age {plan.chEmp.startAge} for life, in today’s €, {pct1(pensionNetFactor(fp) * 100)} after tax.</div>
+            </div> : <React.Fragment>
+              <div className="kv"><span className="k">Current employer if she works on, net</span><span className="v"><NumInput value={(pen.charlotte || {}).employerNet || 0} step={50} width={90} suffix="/mnd" onChange={v => setPen('employerNet', v)}/></span></div>
+              <div className="kv"><span className="k">Share kept when stopping early</span><span className="v"><NumInput value={pen.accrualFactor != null ? pen.accrualFactor : 60} step={5} width={64} suffix="%" onChange={v => setPenTop('accrualFactor', v)}/></span></div>
+            </React.Fragment>}
             <div className="kv"><span className="k">Paid from age</span><span className="v"><NumInput value={plan.pStart} step={1} width={60} onChange={v => setPenTop('startAge', v)}/></span></div>
             <div className="kv"><span className="k">Counts as</span><span className="v green">{fmt0(plan.chPensionNet)}/yr</span></div>
           </div>
@@ -4232,6 +4258,36 @@ function mortgageFiEffect(data, m){
   return { lens, base, alt, months: (base.fireAgeX !== null && alt.fireAgeX !== null) ? (alt.fireAgeX - base.fireAgeX) * 12 : null };
 }
 
+/* Charlotte's employer pension (Embla Medical), worked out from what goes in instead of typed as an amount.
+   Contribution based, like every Dutch scheme under the Wtp: employer % plus her own % of salary above the AOW
+   offset, invested until pension age, then turned into a lifelong payment. All in today's money, so the salary
+   and the offset move with inflation and the return is the return above inflation. */
+const CH_DC_DEFAULTS = { on:true, employerPct:10, franchise:17283, base:'full', realReturn:3, existingPot:0, payYears:20 };
+function chDcSettings(fp){ return { ...CH_DC_DEFAULTS, ...(((fp || {}).pension || {}).charlotte || {}).dc || {} }; }
+function chEmployerPension(data, stopAgeCh){
+  const fp = data.fireParams || {}, cp = chProfile(fp), dc = chDcSettings(fp), pen = fp.pension || {};
+  const startAge = Number(pen.startAge) || 70;
+  const ax = exactAge(cp.birthYear, cp.birthMD);
+  const gross = Math.max(0, Number(cp.grossSalary) || 0);
+  const salary = Math.min(137800, dc.base === 'taxed' && cp.ruling30 ? gross * 0.7 : gross);
+  const pensionBase = Math.max(0, salary - (Number(dc.franchise) || 0));
+  const ownPct = Math.max(0, Number(cp.pensionPct) || 0), empPct = Math.max(0, Number(dc.employerPct) || 0);
+  const contribY = pensionBase * (empPct + ownPct) / 100;
+  const r = (Number(dc.realReturn) || 0) / 100;
+  const fv = n => n <= 0 ? 0 : (r > 0 ? (Math.pow(1 + r, n) - 1) / r : n);
+  const S = Math.max(0, startAge - ax);
+  const K = Math.max(0, Math.min(S, (stopAgeCh != null ? stopAgeCh : startAge) - ax));
+  const pot0 = Math.max(0, Number(dc.existingPot) || 0) * Math.pow(1 + r, S);
+  const potFull = contribY * fv(S) + pot0;
+  const potKept = contribY * fv(K) * Math.pow(1 + r, S - K) + pot0;
+  const n = Math.max(5, Number(dc.payYears) || 20), rp = 0.015;
+  const af = (1 - Math.pow(1 + rp, -n)) / rp;               // a lifelong payment priced at 1,5% above inflation
+  const net = pensionNetFactor(fp);
+  return { on: dc.on !== false, dc, startAge, ax, gross, salary, pensionBase, ownPct, empPct, contribY, potFull, potKept,
+    fullGrossY: potFull / af, keptGrossY: potKept / af, fullNetY: potFull / af * net, keptNetY: potKept / af * net,
+    share: potFull > 0 ? potKept / potFull : 0, stopAgeCh: stopAgeCh != null ? stopAgeCh : startAge };
+}
+
 function planFor(data, lens){
   const fp = data.fireParams || {};
   const A = lensItems(data.assets, lens, data);
@@ -4271,15 +4327,19 @@ function planFor(data, lens){
   const pen = fp.pension || {}, pc = pen.charlotte || {};
   const factor = (pen.accrualFactor != null ? pen.accrualFactor : 60) / 100;
   const pStart = Number(pen.startAge) || 70;
+  /* her age when the household stops: Sven's target birthday, on her own clock */
+  const chStopAge = (Number(fp.targetAge) || 55) + exactAge(ch.cp.birthYear, ch.cp.birthMD) - ax;
+  const chEmp = chEmployerPension(data, chStopAge);
+  const empNetY = chEmp.on ? chEmp.keptNetY : (Number(pc.employerNet) || 0) * 12 * factor;
   const extra = pen.enabled === false ? [] : [
     { kind:'partner', startAge: pStart, indexed: true, isNet: true, gross: (Number(pc.safeNet) || 0) * 12 },
-    { kind:'partner', startAge: pStart, indexed: true, isNet: true, gross: (Number(pc.employerNet) || 0) * 12 * factor }];
+    { kind:'partner', startAge: pStart, indexed: true, isNet: true, gross: empNetY }];
   const fpH = { ...fp, annualWithdrawal: core, housingSpend: mortgageY, housingSolo: false,
     monthlyContribution: (Number(fp.monthlyContribution) || 0) + chContrib, contributionSchedule: sched,
     lumpSums: (fp.lumpSums || []).concat(lumps).concat(gifted), extraStreams: extra, box3Persons: 2 };
   return { lens:'ours', who:'Household', fp: fpH, giftLumps: gifted, pot, A, g, infl, vol, ch, sale, step, lumps, spendTotal: core + mortgageY,
     spend: { svenCore, chCore, mortgageY, core, total: core + mortgageY, override: override > 0, derived },
-    chPensionNet: extra.reduce((s, x) => s + x.gross, 0), pStart };
+    chPensionNet: extra.reduce((s, x) => s + x.gross, 0), pStart, chEmp, chStopAge };
 }
 
 /* ---- holding icons: real coin / brand logos with a warm monogram fallback ---- */
@@ -7828,7 +7888,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
   return (
     <div className="dash">
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>// v60</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>// v61</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
