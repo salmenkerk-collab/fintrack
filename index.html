@@ -806,6 +806,13 @@ function migrate(d){
     if (ft.promoInvest === undefined) ft.promoInvest = 300;
     d.settings._taxV56 = true;
   }
+  /* v59. Editing the student loan in Net Worth used to copy its balance into the Orchislaan mortgage.
+     The liabilities list is the source of truth, so the Property tab follows it again. */
+  if (d.property && Array.isArray(d.liabilities)){
+    const hm = d.liabilities.filter(l => !l.linkedAssetId && isPropDebt(l) && (l.owner || 'sven') === 'sven' && l.currency !== 'GBP')[0];
+    if (hm && Math.abs((Number(hm.value) || 0) - (Number(d.property.mortgageBalance) || 0)) > 0.5)
+      d.property = { ...d.property, mortgageBalance: Number(hm.value) || 0 };
+  }
   if (!Array.isArray(d.gifts)) d.gifts = [];
   if (!d.giftSettings || typeof d.giftSettings !== 'object') d.giftSettings = {};
   if (!d.mortgageCalc || typeof d.mortgageCalc !== 'object') d.mortgageCalc = {};
@@ -1063,7 +1070,7 @@ function NetWorthTab({ data, setData, lens = 'sven' }){
       ? { fxAmount: parseFloat(v) || 0, value: (parseFloat(v) || 0) * rate, lastUpdated: ISO(TODAY) }
       : { value: v, lastUpdated: ISO(TODAY) };
     const next = { ...data, liabilities: liabs.map(l => l.id === id ? { ...l, ...patch } : l) };
-    if (!isG && !tgt.linkedAssetId) next.property = { ...data.property, mortgageBalance: v };
+    if (!isG && !tgt.linkedAssetId && isPropDebt(tgt) && (tgt.owner || 'sven') === 'sven') next.property = { ...data.property, mortgageBalance: v };
     setData(next);
   };
 
@@ -5440,7 +5447,7 @@ function PropertyTab({ data, setData, lens = 'sven' }){
     }
     if ('mortgageBalance' in patch){
       let done = false;
-      liabs = liabs.map(l => (!done && !l.linkedAssetId && (l.owner || 'sven') === 'sven')
+      liabs = liabs.map(l => (!done && !l.linkedAssetId && isPropDebt(l) && (l.owner || 'sven') === 'sven')
         ? (done = true, { ...l, value: patch.mortgageBalance, lastUpdated: ISO(TODAY) }) : l);
     }
     setData({ ...data, property: np, assets, liabilities: liabs });
@@ -7802,7 +7809,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
   return (
     <div className="dash">
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>// v58</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>// v59</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
