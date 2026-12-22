@@ -597,6 +597,20 @@ window.__setTheme = function(n, save){
     .try-grid{ grid-template-columns:1fr; gap:14px; } .try-out{ text-align:left; } .try-age{ font-size:34px; }
     .theme-btn{ width:36px; height:36px; } .brand .tag{ display:none; }
   }
+  /* v67 · import */
+  .imp-btn{ color:var(--accent); } .imp-btn:hover{ transform:translateY(2px); }
+  .hub{ max-width:640px; outline:none; }
+  .hub-drop{ border:2px dashed var(--surface2); border-radius:16px; padding:38px 18px; text-align:center; margin:12px 0; transition: border-color .2s ease, background .2s ease; }
+  .hub-drop.small-drop{ padding:14px; } .hub-drop.over{ border-color:var(--accent); background:rgba(var(--ink),.05); } .hub-drop .sub{ margin-top:10px; }
+  .hub-file{ background:var(--bg); border-radius:13px; padding:13px 15px; margin-bottom:9px; animation: secRise .35s var(--ease) both; }
+  .hub-kind{ font-family:'Fraunces',Georgia,serif; font-size:16.5px; font-weight:500; white-space:nowrap; } .hub-name{ font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; text-align:right; min-width:0; }
+  .hub-what{ font-size:14px; margin-top:4px; line-height:1.5; }
+  .hub-go{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:14px; } .hub-go .btn{ padding:11px 20px; font-size:15px; } .btn:disabled{ opacity:.45; cursor:default; transform:none; box-shadow:none; }
+  .hub-src{ margin-top:4px; } .hub-s{ border-bottom:1px solid var(--rule2); }
+  .hub-sh{ display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; background:none; border:none; font:inherit; color:var(--text); text-align:left; padding:11px 2px; cursor:pointer; } .hub-sh:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; border-radius:8px; }
+  .hub-how{ font-size:13.5px; color:var(--muted); padding:0 2px 13px; line-height:1.55; }
+  .hub-log{ list-style:none; display:grid; gap:7px; font-size:14.5px; } .hub-log li{ background:var(--bg); border-radius:10px; padding:10px 13px; }
+  @media (max-width:640px){ .modal-back{ z-index:60; } .theme-btn{ width:34px; height:34px; } .head-end{ gap:6px; } .brand svg{ display:none; } }
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation:none !important; transition:none !important; }
     main [data-rv="0"]{ opacity:1; transform:none; }
@@ -1070,7 +1084,6 @@ function NetWorthTab({ data, setData, lens = 'sven' }){
   const [form, setForm] = useState({ name:'', note:'', value:'', category:'stocks', institutionId:'degiro', coinId:'', owner:'sven', currency:'EUR' });
   const [toast, setToast] = useState(null);
   const [pricing, setPricing] = useState(false);
-  const [showDegiro, setShowDegiro] = useState(false);
   const toastT = useRef(null);
   const flash = m => { setToast(m); if (toastT.current) clearTimeout(toastT.current); toastT.current = setTimeout(() => setToast(null), 6500); };
 
@@ -1195,8 +1208,6 @@ function NetWorthTab({ data, setData, lens = 'sven' }){
   return (
     <div className="stack">
       {toast && <div className="toast">{toast}</div>}
-      {showDegiro && <BrokerImportModal data={data} onClose={() => setShowDegiro(false)}
-        onCommit={(nextAssets, msg) => { setData({ ...data, assets: nextAssets }); setShowDegiro(false); flash(msg); }}/>}
       <div className="grid3">
         <div className="card">
           <h3>Net worth</h3>
@@ -1256,7 +1267,7 @@ function NetWorthTab({ data, setData, lens = 'sven' }){
               <div className="row" style={{gap:8, flexWrap:'wrap'}}>
                 <button className="btn" onClick={refreshCrypto} disabled={pricing} title="Fetch live EUR prices from CoinGecko">
                   {pricing ? '… pricing' : '↻ Refresh crypto'}</button>
-                <button className="btn" onClick={() => setShowDegiro(true)} title="Update stock values from a DEGIRO portfolio or Trade Republic transaction export">📥 Import CSV</button>
+                <button className="btn" onClick={() => openImport()} title="ING, Revolut, DEGIRO and Trade Republic">Import files</button>
                 <button className="btn btn-blue" onClick={() => setAdding(!adding)}>{adding ? 'Close' : '+ Add asset'}</button>
               </div>
             </div>
@@ -3537,7 +3548,7 @@ const ACCOUNT_LABELS = { sven:'Sven', charlotte:'Charlotte', joint:'Joint' };
 function MonthCompare({ data, mk, lens = 'sven' }){
   const pk = prevMonthKey(mk);
   const sumFor = (m, cid) => (data.transactions || [])
-    .filter(t => !t.isTransfer && t.amount < 0 && t.date.slice(0,7) === m && t.categoryId === cid && lensMatch(t.account, lens))
+    .filter(t => !t.isTransfer && t.amount < 0 && t.date.slice(0,7) === m && t.categoryId === cid && txInLens(t.account, lens))
     .reduce((s,t) => s + Math.abs(t.amount), 0);
   const rows = budgetCats(data).filter(c => c.type === 'variable').map(c => ({
     c, cur: sumFor(mk, c.id), prev: sumFor(pk, c.id),
@@ -3569,11 +3580,8 @@ function MonthCompare({ data, mk, lens = 'sven' }){
 
 function BudgetTab({ data, setData, lens = 'sven', setTab }){
   const [vForm, setVForm] = useState({ name:'', amount:'', categoryId:'boodschappen' });
-  const [showImport, setShowImport] = useState(false);
   const [showCsv, setShowCsv] = useState(false);
   const [toast, setToast] = useState(null);
-  const [recon, setRecon] = useState(null);
-  const [lastImport, setLastImport] = useState(null);
   const toastTimer = useRef(null);
 
   const curMonth = monthKey();
@@ -3601,7 +3609,7 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
   const jointIn = contribEach * 2;
   const jointBuffer = jointIn - sharedTotal;
 
-  const monthTx = (data.transactions || []).filter(t => t.date.slice(0,7) === mk && !t.isTransfer && lensMatch(t.account, lens));
+  const monthTx = (data.transactions || []).filter(t => t.date.slice(0,7) === mk && !t.isTransfer && txInLens(t.account, lens));
   const monthExpenses = monthTx.filter(t => t.amount < 0 && catOf(data, t.categoryId).type === 'variable');
   const monthIncomeTx = monthTx.filter(t => t.amount > 0 && catOf(data, t.categoryId).type === 'income');
   const totalVar = monthExpenses.reduce((s,t) => s + Math.abs(t.amount), 0);
@@ -3639,29 +3647,6 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 7000);
   };
-
-  const commitImport = payload => {
-    setData({ ...data,
-      transactions:[...(data.transactions||[]), ...payload.txRecords],
-      learnedRules: payload.rules,
-      importHistory:[...(data.importHistory||[]), payload.histEntry],
-      fileAccountMap: payload.fmap });
-    setShowImport(false);
-    setRecon(payload.recon);
-    setLastImport({ ts:Date.now(), ids:payload.txRecords.map(t => t.id), histId:payload.histEntry.id });
-    showToast(payload.toastMsg);
-  };
-
-  const undoImport = () => {
-    if (!lastImport) return;
-    const ids = new Set(lastImport.ids);
-    setData({ ...data,
-      transactions: data.transactions.filter(t => !ids.has(t.id)),
-      importHistory: (data.importHistory||[]).filter(h => h.id !== lastImport.histId) });
-    setLastImport(null); setRecon(null);
-    showToast('Last import undone — ' + ids.size + ' transactions removed.');
-  };
-  const canUndo = lastImport && (Date.now() - lastImport.ts < 5*60*1000);
 
   /* learned-rules management (CSV settings panel) */
   const setRuleCat = (pattern, cid) => setData({ ...data,
@@ -3701,7 +3686,7 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
           <span className="small muted">
             {monthExpenses.length > 0
               ? (monthExpenses.length + ' transaction' + (monthExpenses.length === 1 ? '' : 's') + ' · ' + fmt(totalVar) + ' variable')
-              : 'No data for this month yet — import a CSV or log expenses below'}
+              : 'No data for this month yet. Import files or log expenses below'}
           </span>
         </div>
         {mk !== curMonth &&
@@ -3765,6 +3750,9 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
         <div className="kv"><span className="k">Shared costs out</span><span className="v red">−{fmt(sharedTotal)}</span></div>
         <div className="kv"><span className="k">Buffer building in joint / mnd</span>
           <span className={'v ' + (jointBuffer >= 0 ? 'green' : 'red')}>{fmt(jointBuffer)}</span></div>
+        {(() => { const J = (data.transactions || []).filter(t => t.account === 'joint' && t.date.slice(0, 7) === mk); if (!J.length) return null;
+          const inn = J.filter(t => t.amount > 0).reduce((q, t) => q + t.amount, 0), out = J.filter(t => t.amount < 0).reduce((q, t) => q - t.amount, 0);
+          return <div className="verdict ok"><b>Really happened in {monthLabel(mk)}.</b> {fmt(inn)} went in, {fmt(out)} went out, {inn - out >= 0 ? <span className="green">{fmt(inn - out)} kept</span> : <span className="red">{fmt(out - inn)} more than came in</span>}.{lens !== 'ours' ? ' The purchases themselves are in the Ours view.' : ''}</div>; })()}
         <div className="row mt" style={{gap:16, flexWrap:'wrap'}}>
           <label className="fld">Each contributes / mnd<NumInput value={contribEach} step={50} width={110} onChange={v => setHH('jointContribEach', v)}/></label>
           <label className="fld">Your split %<NumInput value={split} step={5} width={80} onChange={v => setHH('sharedSplit', v)}/></label>
@@ -3822,9 +3810,8 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
         <div className="spread mb" style={{flexWrap:'wrap', gap:8}}>
           <h2 style={{margin:0}}>Transactions — {monthLabel(mk)}</h2>
           <div className="row" style={{gap:8, flexWrap:'wrap'}}>
-            {canUndo && <button className="btn" onClick={undoImport}>↩ Undo last import</button>}
             <button className="btn" onClick={() => setShowCsv(s => !s)}>⚙ CSV settings</button>
-            <button className="btn btn-blue" onClick={() => setShowImport(true)}>📤 Import ING CSV</button>
+            <button className="btn btn-blue" onClick={() => openImport()}>Import files</button>
           </div>
         </div>
 
@@ -3866,26 +3853,6 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
           </div>
         )}
 
-        {recon && (
-          <div className="card mb" style={{background:'var(--bg)'}}>
-            <h3>ING reconciliation — last import</h3>
-            <table>
-              <thead><tr><th>Category</th><th className="r">ING</th><th className="r">App</th><th className="r"></th></tr></thead>
-              <tbody>
-                {recon.map(r => (
-                  <tr key={r.name} style={r.match ? {} : {background:'rgba(251,191,36,.08)'}}>
-                    <td style={{fontWeight:600}}>{r.name}</td>
-                    <td className="r num">{fmt(r.ing)}</td>
-                    <td className="r num">{fmt(r.app)}</td>
-                    <td className="r">{r.match ? <span className="green">✓ match</span> : <span className="yellow">≠ check</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="sub">Matches mean the app's totals reconcile exactly with what the ING app shows.</div>
-          </div>
-        )}
-
         <div className="form-grid mb">
           <label className="fld">Description
             <input value={vForm.name} onChange={e => setVForm({...vForm, name:e.target.value})} placeholder="e.g. Albert Heijn"/></label>
@@ -3899,7 +3866,7 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
         </div>
 
         {monthExpenses.length === 0
-          ? <div className="sub">No variable spending this month yet — log one above or import an ING CSV.</div>
+          ? <div className="sub">No variable spending this month yet. Log one above or import your bank files.</div>
           : <React.Fragment>
               <table className="mb">
                 <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Account</th><th className="r">Amount</th><th></th></tr></thead>
@@ -3950,7 +3917,7 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
         {lens === 'ours' ? (
           <React.Fragment>
             <div className="kv"><span className="k">Household income</span><span className="v">{fmt(totalIn)}</span></div>
-            <div className="kv"><span className="k">Shared costs</span><span className="v">−{fmt(sharedTotal)}</span></div>
+            <div className="kv"><span className="k">Shared costs{mb.jointLogged && <span className="dim small"> without the grocery estimate, the real ones are in variable</span>}</span><span className="v">−{fmt(mb.sharedUsed)}</span></div>
             <div className="kv"><span className="k">Sven personal fixed</span><span className="v">−{fmt(mb.svenPF)}</span></div>
             {(mb.chPF + mb.jointPF) > 0 && <div className="kv"><span className="k">Charlotte and joint personal fixed</span><span className="v">−{fmt(mb.chPF + mb.jointPF)}</span></div>}
             {mb.chEst > 0 && <div className="kv"><span className="k">Charlotte personal spending <span className="dim small">from her profile, until her own transactions show it</span></span><span className="v">−{fmt(mb.chEst)}</span></div>}
@@ -3988,7 +3955,6 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
 
       <SpendingInsights data={data} lens={lens}/>
 
-      {showImport && <ImportModal data={data} onClose={() => setShowImport(false)} onCommit={commitImport}/>}
     </div>
   );
 }
@@ -4062,24 +4028,27 @@ function monthBudget(data, lens, mk){
   const sharedTotal = fc.filter(c => c.shared).reduce((s, c) => s + monthlyEq(c), 0);
   const pf = who => fc.filter(c => !c.shared && own(c) === who).reduce((s, c) => s + monthlyEq(c), 0);
   const svenPF = pf('sven'), chPF = pf('charlotte'), jointPF = pf('joint');
-  const monthTx = (data.transactions || []).filter(t => t.date.slice(0, 7) === mk && !t.isTransfer && lensMatch(t.account, lens));
+  const monthTx = (data.transactions || []).filter(t => t.date.slice(0, 7) === mk && !t.isTransfer && txInLens(t.account, lens));
   const isVar = t => t.amount < 0 && catOf(data, t.categoryId).type === 'variable';
   const totalVar = monthTx.filter(isVar).reduce((s, t) => s + Math.abs(t.amount), 0);
   const chVar = (data.transactions || []).filter(t => t.date.slice(0, 7) === mk && !t.isTransfer && t.account === 'charlotte' && isVar(t))
     .reduce((s, t) => s + Math.abs(t.amount), 0);
   const chPersonal = Math.max(0, Number(chProfile(fp).personalSpendM) || 0);
   const chEst = Math.max(0, chPersonal - chPF - chVar);          // the part of her personal spending not yet visible
+  /* once the joint account's own bookings are in, the estimated shared groceries make way for the real ones */
+  const jointLogged = lens === 'ours' && monthTx.some(t => t.account === 'joint' && isVar(t));
+  const sharedUsed = jointLogged ? sharedTotal - fc.filter(c => c.shared && /grocer|boodschap/i.test(c.name || '')).reduce((s, c) => s + monthlyEq(c), 0) : sharedTotal;
   let totalFixed, totalIn, personalFixed;
   if (lens === 'charlotte'){ personalFixed = chPF; totalFixed = contribEach + chPF + chEst; totalIn = income.charlotte || 0; }
-  else if (lens === 'ours'){ personalFixed = svenPF + chPF + jointPF; totalFixed = sharedTotal + personalFixed + chEst; totalIn = (income.sven || 0) + (income.charlotte || 0); }
+  else if (lens === 'ours'){ personalFixed = svenPF + chPF + jointPF; totalFixed = sharedUsed + personalFixed + chEst; totalIn = (income.sven || 0) + (income.charlotte || 0); }
   else { personalFixed = svenPF; totalFixed = contribEach + svenPF; totalIn = income.sven || 0; }
   /* a month without any logged spending is not a month without spending: show what the FI plan says life costs instead */
-  const svenLogged = monthTx.some(t => isVar(t) && (t.account || 'sven') !== 'charlotte');
+  const svenLogged = monthTx.some(t => isVar(t) && (t.account || 'sven') === 'sven');
   const usual = lens === 'charlotte' || svenLogged ? 0
     : Math.max(0, ((Number(fp.annualWithdrawal) || 0) + (Number(fp.housingSpend) || 0)) / 12 - contribEach - fc.filter(c => !c.shared && own(c) === 'sven' && c.group !== 'Loans').reduce((s, c) => s + monthlyEq(c), 0));
   const surplus = totalIn - (totalFixed + totalVar);
   const usualSurplus = surplus - usual;
-  return { usual, usualSurplus, usualRate: totalIn > 0 ? usualSurplus / totalIn * 100 : 0, contribEach, sharedTotal, svenPF, chPF, jointPF, chEst, chPersonal, personalFixed, totalFixed, totalIn, totalVar, monthTx,
+  return { sharedUsed, jointLogged, usual, usualSurplus, usualRate: totalIn > 0 ? usualSurplus / totalIn * 100 : 0, contribEach, sharedTotal, svenPF, chPF, jointPF, chEst, chPersonal, personalFixed, totalFixed, totalIn, totalVar, monthTx,
     surplus, savingsRate: totalIn > 0 ? surplus / totalIn * 100 : 0 };
 }
 
@@ -4461,39 +4430,6 @@ function HoldingIcon({ asset }){
 /* ============================ TAB 4 — Portfolio ============================ */
 /* DEGIRO Transactions.csv → growth reconstruction. Prices are last-known-at-trade, so the
    curve is exact on trade days and held flat in between — honest for monthly investing. */
-function parseDegiroCsv(text){
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (!lines.length) return { error:'Empty file.' };
-  const parseLine = l => {
-    const out = []; let cur = '', q = false;
-    for (let i = 0; i < l.length; i++){
-      const ch = l[i];
-      if (q){ if (ch === '"'){ if (l[i+1] === '"'){ cur += '"'; i++; } else q = false; } else cur += ch; }
-      else if (ch === '"') q = true;
-      else if (ch === ','){ out.push(cur); cur = ''; }
-      else cur += ch;
-    }
-    out.push(cur); return out;
-  };
-  const hdr = parseLine(lines[0]);
-  const iD = hdr.indexOf('Datum'), iT = hdr.indexOf('Tijd'), iP = hdr.indexOf('Product'),
-        iI = hdr.indexOf('ISIN'), iQ = hdr.indexOf('Aantal'), iV = hdr.indexOf('Waarde EUR'),
-        iTot = hdr.indexOf('Totaal EUR');
-  if (iD < 0 || iQ < 0 || iV < 0) return { error:'Header not recognised — expecting a DEGIRO Transactions.csv (Dutch export).' };
-  const num = x => parseFloat(String(x || '0').replace(/\./g, '').replace(',', '.')) || 0;
-  const tx = [];
-  for (let i = 1; i < lines.length; i++){
-    const c = parseLine(lines[i]);
-    if (!c[iD] || !c[iI]) continue;
-    const dp = c[iD].split('-');
-    if (dp.length !== 3) continue;
-    tx.push({ date: dp[2] + '-' + dp[1] + '-' + dp[0], time: c[iT] || '',
-              name: c[iP] || '', isin: c[iI], qty: num(c[iQ]),
-              valueEur: Math.abs(num(c[iV])), totalEur: num(c[iTot >= 0 ? iTot : iV]) });
-  }
-  return { tx };
-}
-
 /* One ledger for everything built on Transactions.csv: the growth curve, the time machine,
    hall of fame and cost basis. Average-cost method: a buy adds its full cost incl. fees
    (-Totaal EUR), a sell releases cost pro rata. A stock split arrives as an opposite-signed pair
@@ -4583,27 +4519,11 @@ function timeTicks(t0, t1){
 }
 
 function PortfolioGrowthCard({ data, setData }){
-  const fileRef = useRef(null);
   const tx = data.portfolioTx || [];
   const fp = data.fireParams || {};
   const thr = fp.sigBuyThreshold != null ? fp.sigBuyThreshold : 750;
   const setThr = v => setData({ ...data, fireParams: { ...fp, sigBuyThreshold: v } });
 
-  const onImport = e => {
-    const f = e.target.files && e.target.files[0]; if (!f) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const res = parseDegiroCsv(String(ev.target.result || ''));
-      if (res.error){ alert(res.error); return; }
-      const key = t => [t.date, t.time, t.isin, t.qty, t.totalEur].join('|');
-      const seen = {}; tx.forEach(t => { seen[key(t)] = true; });
-      const fresh = res.tx.filter(t => !seen[key(t)]);
-      setData({ ...data, portfolioTx: tx.concat(fresh) });
-      alert(fresh.length + ' new transactions imported' + (res.tx.length > fresh.length ? ' (' + (res.tx.length - fresh.length) + ' already known)' : '') + '.');
-    };
-    reader.readAsText(f);
-    e.target.value = '';
-  };
   const clearAll = () => { if (confirm('Remove all imported portfolio transactions?')) setData({ ...data, portfolioTx: [] }); };
 
   const L = ledgerFromTx(tx);
@@ -4645,11 +4565,10 @@ function PortfolioGrowthCard({ data, setData }){
       <div className="spread" style={{flexWrap:'wrap', gap:8}}>
         <h2 style={{marginBottom:0}}>Portfolio growth · DEGIRO</h2>
         <div className="row" style={{gap:8}}>
-          <button className="btn" onClick={() => fileRef.current && fileRef.current.click()}>📥 Import Transactions.csv</button>
+          <button className="btn" onClick={() => openImport()}>Import files</button>
           {tx.length > 0 && <button className="btn-icon" title="Clear imported transactions" onClick={clearAll}>🗑 clear</button>}
         </div>
       </div>
-      <input ref={fileRef} type="file" accept=".csv,text/csv" style={{display:'none'}} onChange={onImport}/>
       {!last
         ? <div className="sub mt">Import your DEGIRO <b>Transactions.csv</b> (app → Inbox → Transacties → Export) to see total value against money in — market growth, not deposits — with significant buys marked in gold.</div>
         : <React.Fragment>
@@ -6901,13 +6820,370 @@ function categorizeTx(tx, data){
   return tx;
 }
 
-/* ============================ Import modal ============================ */
-function ImportModal({ data, onClose, onCommit }){
-  const [stage, setStage] = useState('intake');
-  const [files, setFiles] = useState([]);
-  const [txs, setTxs] = useState([]);
-  const [failures, setFailures] = useState([]);
-  const [dupCount, setDupCount] = useState(0);
+/* ============================ v67 · one place for every file ============================
+   Drop any export and the app works out what it is. ING and Revolut become transactions, DEGIRO and Trade Republic
+   become holdings. Everything is read on this device, nothing is sent anywhere. */
+
+/* A number in either notation. dot = the source is known to write 1234.56. */
+function numAny(v, dot){
+  let s = String(v == null ? '' : v).replace(/[€£$\s\u00a0]/g, '').replace(/\u2212/g, '-');
+  if (!s) return NaN;
+  const c = s.lastIndexOf(','), d = s.lastIndexOf('.');
+  if (c >= 0 && d >= 0) s = c > d ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (c >= 0) s = (s.match(/,/g).length > 1) ? s.replace(/,/g, '') : s.replace(',', '.');
+  else if (d >= 0 && !dot && /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return parseFloat(s);
+}
+function anyDate(v){
+  const s = String(v || '').trim(), a = parseINGDate(s.slice(0, 10)) || parseINGDate(s); if (a) return a;
+  const m = s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null;
+}
+const REV = { type:['type','soort'], product:['product'], start:['starteddate','startdatum','begindatum','gestartop'], done:['completeddate','datumvoltooid','voltooidedatum','voltooidop'],
+  desc:['description','beschrijving','omschrijving'], amount:['amount','bedrag'], fee:['fee','kosten','vergoeding'], cur:['currency','valuta'], state:['state','status'], bal:['balance','saldo'] };
+/* What kind of file is this. Decided on the header row, never on the file name. */
+function detectFile(text){
+  const rows = parseCSV(text).rows, h = (rows[0] || []).map(normKey), has = l => l.some(x => h.indexOf(x) >= 0);
+  if (/^\s*\{/.test(text)) return { kind:'json', rows };
+  if (rows.length < 2) return { kind:'unknown', rows };
+  if (h.indexOf('transaction_id') >= 0 && h.indexOf('symbol') >= 0 && h.indexOf('shares') >= 0) return { kind:'tr', rows };
+  if (has(REV.start) && has(REV.done) && has(REV.amount)) return { kind:'revolut', rows };
+  if (has(['naam/omschrijving','name/description']) && has(['afbij','af/bij','debit/credit'])) return { kind:'ing', rows };
+  if (has(['datum','date']) && has(['isin']) && has(['aantal','quantity']) && has(['waardeeur','valueeur','waarde','value'])) return { kind:'degiro-tx', rows };
+  if (has(['symbool/isin','symbol/isin']) && has(['waardeineur','valueineur','waardeineuro'])) return { kind:'degiro', rows };
+  if (has(['datum','date']) && has(['mutatie','change']) && has(['isin'])) return { kind:'degiro-acc', rows };
+  return { kind:'unknown', rows };
+}
+const FILE_KIND = { ing:'ING', revolut:'Revolut', tr:'Trade Republic', degiro:'DEGIRO portfolio', 'degiro-tx':'DEGIRO transactions', 'degiro-acc':'DEGIRO account statement', json:'JSON file', unknown:'Not recognised' };
+const isBank = k => k === 'ing' || k === 'revolut';
+
+/* A transaction belongs to a personal view only when it left that person's own account. What the joint account pays is
+   already covered by the monthly contribution, so it shows up in Ours and nowhere else. */
+function txInLens(account, lens){ return !lens || lens === 'ours' ? true : (account || 'sven') === lens; }
+
+/* Whose account is this: by the IBAN in the file, then by how a file with this name was used before. */
+function guessAccount(data, f){
+  if (f.kind === 'ing'){
+    const get = fieldGetter(f.rows[0]), ib = get(f.rows[1], ['rekening','account']).replace(/\s+/g, '').toUpperCase();
+    f.iban = /^[A-Z]{2}\d{2}/.test(ib) ? ib : null;
+    const k = f.iban ? (data.knownIBANs || []).filter(i => String(i.iban || '').replace(/\s+/g, '').toUpperCase() === f.iban)[0] : null;
+    if (k){ const o = String(k.owner || '').toLowerCase(); return { account: o === 'charlotte' ? 'charlotte' : o === 'joint' ? 'joint' : 'sven', sure: true }; }
+    if (f.iban && !/^NL00/.test(f.iban)) return { account: 'joint', sure: false };          // an ING account not seen before
+  }
+  const m = (data.fileAccountMap || {})[String(f.name).replace(/\d+/g, '#')];
+  return { account: m || 'sven', sure: !!m };
+}
+
+/* Bank files to transactions, with duplicates left out. Two equal purchases on one day are both real, so equal rows inside
+   one file are numbered instead of dropped. */
+function parseBankFiles(files, data){
+  const known = new Set();
+  (data.importHistory || []).forEach(h => (h.hashes || []).forEach(x => known.add(x)));
+  (data.transactions || []).forEach(t => { if (t.hash) known.add(t.hash); });
+  const norm = x => String(x || '').replace(/\s+/g, '').toUpperCase(), ibans = new Set((data.knownIBANs || []).map(i => norm(i.iban)));
+  files.forEach(f => { if (f.iban) ibans.add(f.iban); });
+  const gbp = (data.fx && data.fx.GBP) || 1.17, contrib = ((data.household || {}).jointContribEach) || 1000;
+  const hasRev = files.some(f => f.kind === 'revolut') || (data.transactions || []).some(t => t.bank === 'revolut');
+  const out = [], fails = [], batch = new Set(); let dups = 0, pending = 0;
+  files.forEach(f => {
+    const rows = f.rows || parseCSV(f.text).rows, kind = f.kind || detectFile(f.text).kind, count = {};
+    f.fresh = 0; f.known = 0; f.from = null; f.to = null; f.bal = null;
+    if (rows.length < 2){ fails.push({ file:f.name, raw:'(empty or unreadable file)', reason:'No data rows', fix:{date:'',desc:'',amount:''}, account:f.account }); return; }
+    const get = fieldGetter(rows[0]);
+    const push = (o, key) => {
+      const n = count[key] = (count[key] || 0) + 1, hash = djb2(key + (n > 1 ? '#' + n : ''));
+      if (!f.from || o.date < f.from) f.from = o.date; if (!f.to || o.date > f.to) f.to = o.date;
+      if (known.has(hash) || batch.has(hash)){ dups++; f.known++; return; }
+      batch.add(hash); f.fresh++;
+      const tx = { tid: uid(), account: f.account, customDesc: null, fingerprint: fingerprint(o.descClean), hash, bank: kind, ingCategoryName: null, categoryId: null, status:'none', source:null, ruleId:null, ...o };
+      if (!tx.isTransfer) categorizeTx(tx, data);
+      tx.engineCategoryId = tx.categoryId; out.push(tx);
+    };
+    const bals = [];
+    rows.slice(1).forEach(row => {
+      let date = null, merchant = '';
+      try {
+        if (kind === 'revolut'){
+          const st = get(row, REV.state).toLowerCase(), start = get(row, REV.start), type = get(row, REV.type).toUpperCase().replace(/[\s-]+/g, '_'), product = get(row, REV.product).toLowerCase();
+          if (st && !/^(completed|voltooid)/.test(st)){ pending++; return; }
+          date = anyDate(get(row, REV.done)) || anyDate(start); merchant = get(row, REV.desc) || 'Revolut';
+          if (!date) throw new Error('Unrecognised date "' + start + '"');
+          const raw = numAny(get(row, REV.amount), true), fee = numAny(get(row, REV.fee), true) || 0, cur = get(row, REV.cur).toUpperCase() || 'EUR';
+          if (isNaN(raw)) throw new Error('Unrecognised amount');
+          if (cur !== 'EUR' && cur !== 'GBP') throw new Error('Amount is in ' + cur + ', fill in the euro amount');
+          const amount = Math.round((raw - fee) * (cur === 'GBP' ? gbp : 1) * 100) / 100, current = !product || /current|huidig|lopend/.test(product);
+          const interest = /INTEREST|RENTE/.test(type) || /\b(interest|rente)\b/i.test(merchant);
+          const own = /TOPUP|TOP_UP|EXCHANGE|OPWAARD|WISSEL|POCKET/.test(type) || (!current && !interest) || /\b(pocket|vault|savings|spaar|kluis)\b/i.test(merchant)
+            || (/TRANSFER|OVERSCHRIJV|OVERBOEK/.test(type) && /\b(sven|charlotte)\b/i.test(merchant)) || /\b(flatex|degiro|trade ?republic)\b/i.test(merchant);
+          const b = numAny(get(row, REV.bal), true); if (current && !isNaN(b)) bals.push({ s: get(row, REV.done) || start, date, v: b * (cur === 'GBP' ? gbp : 1), cur });
+          push({ date, amount, descClean: merchant, descRaw: (merchant + ' · ' + type.toLowerCase().replace(/_/g, ' ')).slice(0, 140), isTransfer: own && Math.abs(amount) > 0 },
+            'rev|' + f.account + '|' + start + '|' + raw.toFixed(2) + '|' + cur + '|' + normKey(merchant));
+          return;
+        }
+        const dateRaw = get(row, ['datum','date']); date = parseINGDate(dateRaw);
+        if (!date) throw new Error('Unrecognised date "' + dateRaw + '"');
+        const name = get(row, ['naam/omschrijving','naam','omschrijving','name/description','description']), mede = get(row, ['mededelingen','notifications']);
+        let amount = parseDutchAmount(get(row, ['bedrag(eur)','bedrag','amount(eur)','amount']));
+        if (isNaN(amount)) throw new Error('Unrecognised amount');
+        const afbij = get(row, ['afbij','af/bij','debit/credit']).toLowerCase();
+        if (afbij === 'af' || afbij === 'debit') amount = -Math.abs(amount); else if (afbij === 'bij' || afbij === 'credit') amount = Math.abs(amount);
+        const counter = norm(get(row, ['tegenrekening','counterparty']));
+        merchant = extractMerchant(name, mede);
+        const own = (!!counter && ibans.has(counter)) || (!counter && /spaarrekening/i.test(mede)) || /\b(flatex|degiro|trade ?republic)\b/i.test(name + ' ' + mede)
+          || (hasRev && /^revolut\b/i.test(name))
+          || (f.account === 'joint' && amount >= 100 && !!counter && !/\b(b\.?v\.?|n\.?v\.?|stichting|belasting\w*|gemeente|verzeker\w*)(\s|$|,)/i.test(name))
+          || (f.account !== 'joint' && Math.abs(amount + contrib) < 0.005 && /gezamenlijk|gemeenschappelijk|joint|en\/of/i.test(name + ' ' + mede));
+        const b = parseDutchAmount(get(row, ['saldonamutatie','resultingbalance'])); if (!isNaN(b)) bals.push({ date, v: b });
+        push({ date, amount, descClean: merchant, descRaw: (name + (mede ? ' · ' + mede : '')).slice(0, 140), isTransfer: own, ingCategoryName: get(row, ['categorie','category']) || null },
+          (f.account === 'sven' || !f.account ? '' : f.account + '|') + date + '|' + amount.toFixed(2) + '|' + normKey(name));
+      } catch(err){
+        fails.push({ file:f.name, raw: row.join(' ; ').slice(0, 160), reason: err.message, fix:{ date: date || '', desc: merchant, amount:'' }, account: f.account });
+      }
+    });
+    if (bals.length){
+      /* ING lists the newest booking first, Revolut the oldest. The balance after the newest one is today's balance. */
+      const newestFirst = kind === 'ing' ? bals[0].date >= bals[bals.length - 1].date : false;
+      const one = kind === 'revolut' ? bals.filter(b => b.cur === bals[bals.length - 1].cur) : bals;
+      const z = kind === 'revolut' ? one.slice().sort((a, b) => String(a.s).localeCompare(String(b.s))).pop() : newestFirst ? bals[0] : bals[bals.length - 1];
+      f.bal = { v: Math.round(z.v * 100) / 100, date: z.date };
+    }
+  });
+  out.sort((a, b) => b.date.localeCompare(a.date));
+  return { txs: out, failures: fails, dups, pending };
+}
+/* Which holding shows this account's balance, if any. */
+function balanceAsset(data, f){
+  const own = (data.assets || []).filter(a => a.category === 'savings' && (a.owner || 'sven') === f.account && a.currency !== 'GBP');
+  return f.kind === 'revolut' ? own.filter(a => /revolut/i.test(a.name + ' ' + (a.institutionId || '')))[0] || null
+    : own.filter(a => a.institutionId === 'ing' && /betaal|current|lopend|checking|gezamenlijk|joint/i.test(a.name))[0] || null;
+}
+/* Put reviewed bank transactions into the data. ING payments to Revolut stop counting as spending for the days the
+   Revolut file covers, because the purchases themselves are now there. */
+function applyBank(d, p){
+  const rev = p.txRecords.filter(t => t.bank === 'revolut'), span = {};
+  rev.forEach(t => { const s = span[t.account] = span[t.account] || [t.date, t.date]; if (t.date < s[0]) s[0] = t.date; if (t.date > s[1]) s[1] = t.date; });
+  const hit = t => { const s = span[t.account || 'sven']; return s && !t.isTransfer && t.bank !== 'revolut' && /^revolut\b/i.test(t.description || '') && t.date >= addDays(s[0], -5) && t.date <= addDays(s[1], 5); };
+  let moved = 0;
+  const old = (d.transactions || []).map(t => { if (!hit(t)) return t; moved++; return { ...t, isTransfer: true, categoryId: 'transfer' }; });
+  return { data: { ...d, transactions: old.concat(p.txRecords), learnedRules: p.rules, importHistory: (d.importHistory || []).concat([p.histEntry]), fileAccountMap: p.fmap }, moved };
+}
+function addDays(iso, n){ const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+
+/* ---- brokers ---- */
+function brokerMatcher(pool){
+  const STOP = ['the','etf','inc','corp','plc','holding','holdings','ord','reg','nv','sa','ag','common','stock','stocks','shares','share','class','co','company','ucits','acc','dist','usd','eur','core'];
+  const toks = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(w => w.length > 2 && STOP.indexOf(w) === -1);
+  return (name, isin) => {
+    const I = String(isin || '').toUpperCase();
+    if (I){ const x = pool.filter(a => a.isin && a.isin.toUpperCase() === I)[0]; if (x) return x; }
+    const pt = toks(name); let best = null, top = 0;
+    pool.forEach(a => { if (I && a.isin && a.isin.toUpperCase() !== I) return;
+      const at = toks(a.name), sh = pt.filter(w => at.indexOf(w) !== -1).length, sc = sh / Math.max(1, Math.min(pt.length, at.length));
+      if (sh > 0 && sc > top){ top = sc; best = a; } });
+    return top >= 0.5 ? best : null;
+  };
+}
+const poolOf = (d, inst) => (d.assets || []).filter(a => a.category === 'stocks' && a.institutionId === inst);
+function planDegiro(d, rows){
+  const get = fieldGetter(rows[0]), pool = poolOf(d, 'degiro'), match = brokerMatcher(pool), list = [], used = {}; let cash = null;
+  rows.slice(1).forEach(r => {
+    const name = get(r, ['product','productnaam','naam','name']); if (!name) return;
+    const v = numAny(get(r, ['waardeineur','waardeineuro','valueineur'])); if (isNaN(v)) return;
+    if (/^cash\b/i.test(name)){ cash = (cash || 0) + v; return; }
+    const isin = get(r, ['symbool/isin','symbol/isin','isin']), q = numAny(get(r, ['aantal','quantity','amount'])), a = match(name, isin);
+    if (a) used[a.id] = 1; list.push({ name, isin, q: isNaN(q) ? null : q, v, a });
+  });
+  if (cash !== null){ const a = pool.filter(x => /^cash/i.test(x.name))[0] || null; if (a) used[a.id] = 1; list.push({ name:'Cash (DEGIRO)', isin:null, q:null, v:Math.round(cash * 100) / 100, a, cash:true }); }
+  return { list, gone: list.length ? pool.filter(a => !used[a.id] && !/^cash/i.test(a.name)) : [], total: list.reduce((s, x) => s + x.v, 0), before: pool.reduce((s, a) => s + (a.value || 0), 0) };
+}
+function applyHoldings(d, list, inst, tag, gone){
+  const by = {}, add = [];
+  list.forEach(x => { if (!x.a){ add.push({ id: uid(), name: x.name, note: tag, value: x.v, category:'stocks', institutionId: inst, isin: x.isin || null, quantity: x.q, costBasis: x.cost || null, owner:'sven', lastUpdated: ISO(TODAY) }); return; }
+    const m = by[x.a.id]; if (m){ m.v += x.v; m.q = m.q != null && x.q != null ? m.q + x.q : null; } else by[x.a.id] = { ...x }; });
+  const out = {}; (gone || []).forEach(a => { out[a.id] = 1; });
+  return { ...d, assets: (d.assets || []).filter(a => !out[a.id]).map(a => { const x = by[a.id]; return x ? { ...a, value: Math.round(x.v * 100) / 100, isin: x.isin || a.isin || null, quantity: x.q != null ? x.q : a.quantity,
+    costBasis: x.cost > 0 ? x.cost : a.costBasis, lastUpdated: ISO(TODAY) } : a; }).concat(add) };
+}
+/* DEGIRO transactions feed the growth curve and the average cost. Equal fills are counted, not collapsed. */
+function planDegiroTx(d, rows){
+  const get = fieldGetter(rows[0]), tx = [], key = t => [t.date, t.time, t.isin, t.qty, t.totalEur].join('|'), have = {}, seen = {};
+  rows.slice(1).forEach(r => {
+    const date = anyDate(get(r, ['datum','date'])), isin = get(r, ['isin']), qty = numAny(get(r, ['aantal','quantity'])); if (!date || !isin || !qty) return;
+    const v = Math.abs(numAny(get(r, ['waardeeur','valueeur','waarde','value'])) || 0), t = numAny(get(r, ['totaaleur','totaleur','totaal','total']));
+    tx.push({ date, time: get(r, ['tijd','time']), name: get(r, ['product','naam','name']), isin, qty, valueEur: v, totalEur: isNaN(t) ? (qty > 0 ? -v : v) : t });
+  });
+  (d.portfolioTx || []).forEach(t => { const k = key(t); have[k] = (have[k] || 0) + 1; });
+  const fresh = tx.filter(t => { const k = key(t); seen[k] = (seen[k] || 0) + 1; return seen[k] > (have[k] || 0); });
+  return { n: tx.length, fresh };
+}
+function applyDegiroTx(d, fresh){
+  const all = (d.portfolioTx || []).concat(fresh), held = ledgerFromTx(all).held, pool = poolOf(d, 'degiro'), match = brokerMatcher(pool), cost = {};
+  held.forEach(h => { const a = match(h.name, h.isin); if (a && (!(a.quantity > 0) || Math.abs(a.quantity - h.qty) < 0.01)) cost[a.id] = Math.round(h.cost * 100) / 100; });
+  return { ...d, portfolioTx: all, assets: (d.assets || []).map(a => cost[a.id] > 0 ? { ...a, costBasis: cost[a.id] } : a) };
+}
+/* Trade Republic's own export. Only bookings that move shares are kept, by booking id, so a later file adds to the earlier one. */
+function planTR(d, rows){
+  const get = fieldGetter(rows[0]), have = {}; (d.trTx || []).forEach(t => { have[t.id] = 1; });
+  const tx = []; let crypto = 0;
+  rows.slice(1).forEach(r => {
+    const cat = get(r, ['category']).toUpperCase(), type = get(r, ['type']).toUpperCase(), sh = numAny(get(r, ['shares']), true), isin = get(r, ['symbol']).toUpperCase(), date = anyDate(get(r, ['date'])) || anyDate(get(r, ['datetime']));
+    if (!sh || !date || !isin) return;
+    const trade = /BUY|SELL|SAVINGS|KAUF|SPARPLAN/.test(type) && !/DIVIDEND/.test(type);
+    if (cat === 'CASH' && !trade) return;                                   // a dividend row names the shares it was paid on
+    if (/CRYPTO/.test(get(r, ['asset_class']).toUpperCase())){ crypto++; return; }
+    const amt = numAny(get(r, ['amount']), true) || 0, fee = numAny(get(r, ['fee']), true) || 0, px = Math.abs(numAny(get(r, ['price']), true) || 0);
+    const out = sh < 0 || /SELL|VERKAUF/.test(type) || (trade && amt > 0);
+    tx.push({ id: get(r, ['transaction_id']) || [date, isin, sh, amt].join('|'), date, name: get(r, ['name']) || isin, isin, qty: out ? -Math.abs(sh) : Math.abs(sh), px, paid: Math.abs(amt) + Math.abs(fee) });
+  });
+  const fresh = tx.filter(t => !have[t.id]), all = (d.trTx || []).concat(fresh).sort((a, b) => a.date.localeCompare(b.date)), pos = {};
+  all.forEach(t => { const p = pos[t.isin] = pos[t.isin] || { name: t.name, isin: t.isin, q: 0, cost: 0, px: 0, on: '' };
+    if (t.qty > 0){ p.q += t.qty; p.cost += t.paid; } else { const s = Math.min(-t.qty, Math.max(p.q, 0)); p.cost -= p.q > 0 ? p.cost / p.q * s : 0; p.q += t.qty; if (p.q < -1e-6) p.neg = true; }
+    if (t.px > 0){ p.px = t.px; p.on = t.date; } });
+  const pool = poolOf(d, 'trade-republic').filter(a => (a.owner || 'sven') === 'sven'), match = brokerMatcher(pool), used = {};
+  const list = Object.keys(pos).map(k => pos[k]).filter(p => p.q > 1e-6).map(p => { const a = match(p.name, p.isin); if (a) used[a.id] = 1; return { name: p.name, isin: p.isin, q: Math.round(p.q * 1e6) / 1e6, v: Math.round(p.q * p.px * 100) / 100, cost: Math.round(p.cost * 100) / 100, a, on: p.on }; });
+  /* less than the app already holds means the file does not start at the beginning */
+  const part = Object.keys(pos).some(k => pos[k].neg) || list.some(x => x.a && x.a.value > 50 && x.v < x.a.value * 0.6);
+  return { n: tx.length, fresh, all, list, part, crypto, total: list.reduce((s, x) => s + x.v, 0) };
+}
+
+/* ---- How fresh is each source ---- */
+const SOURCES = [
+  ['ing', 'ING', 'Your own account and the joint account', 'In Mijn ING on a computer, open the account, choose Download, then CSV (kommagescheiden or puntkommagescheiden). Do it once for each account.'],
+  ['revolut', 'Revolut', 'Current account', 'In the Revolut app, open the account, tap Statement, choose Excel or CSV and the months you need.'],
+  ['degiro', 'DEGIRO', 'Portfolio, plus Transactions for the cost', 'On degiro.nl open Portfolio and choose Export, CSV. For cost and the growth curve also export Transactions under Inbox, with a start date before your first purchase.'],
+  ['tr', 'Trade Republic', 'Transaction export', 'In the app tap your profile, Statements, Transaction export. Choose All transactions the first time, after that the new period is enough.'],
+];
+function sourceDate(d, id){
+  const tx = d.transactions || [], max = l => l.reduce((m, x) => x > m ? x : m, '');
+  if (id === 'ing') return max(tx.filter(t => t.bank ? t.bank === 'ing' : t.hash).map(t => t.date));
+  if (id === 'revolut') return max(tx.filter(t => t.bank === 'revolut').map(t => t.date));
+  return max(poolOf(d, id === 'tr' ? 'trade-republic' : 'degiro').filter(a => (a.owner || 'sven') === 'sven').map(a => a.lastUpdated || ''));
+}
+function daysOld(iso){ return iso ? Math.max(0, Math.floor((TODAY - new Date(iso + 'T12:00:00')) / 86400000)) : null; }
+const nNew = n => n + (n === 1 ? ' new transaction' : ' new transactions');
+const openImport = files => window.dispatchEvent(new CustomEvent('fintrack-import', { detail: { files: files || null } }));
+
+function ImportHub({ data, setData, setTab, first, onClose }){
+  const [files, setFiles] = useState([]), [stage, setStage] = useState('pick'), [how, setHow] = useState(null), [busy, setBusy] = useState(false), [over, setOver] = useState(false);
+  const [bal, setBal] = useState({}), [drop, setDrop] = useState(null), [map, setMap] = useState({}), [staged, setStaged] = useState(null), [result, setResult] = useState(null);
+  const pick = useRef(null), box = useRef(null);
+  const add = list => { const arr = Array.from(list || []); if (!arr.length) return; setBusy(true);
+    Promise.all(arr.map(f => readFileSmart(f).then(text => { const k = detectFile(text), o = { id: uid(), name: f.name, text, kind: k.kind, rows: k.rows }; const g = isBank(o.kind) ? guessAccount(data, o) : null; if (g){ o.account = g.account; o.sure = g.sure; } return o; })
+      .catch(() => ({ id: uid(), name: f.name, text:'', kind:'unknown', rows:[] }))))
+      .then(p => { setFiles(q => q.concat(p.filter(n => !q.some(o => o.text && o.text === n.text)))); setBusy(false); }); };
+  useEffect(() => { if (first) add(first); }, [first]);
+  useEffect(() => { const h = e => { if (e.key === 'Escape' && stage !== 'review') onClose(); }; window.addEventListener('keydown', h); if (box.current) box.current.focus(); return () => window.removeEventListener('keydown', h); }, [stage]);
+  const M = React.useMemo(() => {
+    const bank = files.filter(f => isBank(f.kind)).map(f => ({ ...f })), B = parseBankFiles(bank, data);
+    const dg = files.filter(f => f.kind === 'degiro').pop(), pD = dg ? planDegiro(data, dg.rows) : null;
+    const dtx = files.filter(f => f.kind === 'degiro-tx'), rowsT = dtx.length ? dtx[0].rows.concat.apply(dtx[0].rows, dtx.slice(1).filter(f => normKey(f.rows[0].join()) === normKey(dtx[0].rows[0].join())).map(f => f.rows.slice(1))) : null, pT = rowsT ? planDegiroTx(data, rowsT) : null;
+    const tr = files.filter(f => f.kind === 'tr'), pR = tr.length ? planTR(data, tr[0].rows.concat.apply(tr[0].rows, tr.slice(1).map(f => f.rows.slice(1)))) : null;
+    /* your own choice for a holding that carries another name in the file */
+    const place = pl => { if (!pl) return; pl.fresh0 = pl.list.filter(x => !x.a && !x.cash).map(x => x.name);
+      pl.list.forEach(x => { const id = map[x.isin || x.name]; if (!x.a && id) x.a = (data.assets || []).filter(a => a.id === id)[0] || null; });
+      if (pl.gone) pl.gone = pl.gone.filter(a => !pl.list.some(x => x.a && x.a.id === a.id)); };
+    place(pD); place(pR);
+    return { bank, B, dg, pD, dtx, pT, tr, pR };
+  }, [files, data, map]);
+  const placer = (pl, inst) => { const free = poolOf(data, inst).filter(a => (a.owner || 'sven') === 'sven' && !/^cash/i.test(a.name) && !pl.list.some(x => x.a && x.a.id === a.id && !map[x.isin || x.name]));
+    return pl.list.filter(x => pl.fresh0.indexOf(x.name) >= 0).map(x => <label key={x.isin || x.name} className="row small" style={{gap:8, flexWrap:'wrap', marginTop:8}}><span><b>{x.name}</b> is</span>
+      <select value={map[x.isin || x.name] || ''} onChange={e => { const v = e.target.value; setMap(q => ({ ...q, [x.isin || x.name]: v })); }}><option value="">a new holding</option>{free.map(a => <option key={a.id} value={a.id}>the same as {a.name}</option>)}</select></label>); };
+  const B = M.B, unsure = B.txs.filter(t => !t.isTransfer && !t.categoryId).length;
+  /* a file that misses most holdings is probably not the whole portfolio, so nothing goes by itself */
+  const dropOn = pl => drop !== null ? drop : pl.gone.length < pl.list.length;
+  const sameBal = (f, a) => a && f.bal && Math.abs(a.value - f.bal.v) < 0.005;
+  /* on by default, unless the app already holds a later balance */
+  const balOn = f => { if (!f.bal) return false; if (bal[f.id] !== undefined) return bal[f.id]; const a = balanceAsset(data, f); return !a || (!(a.lastUpdated > f.bal.date) && !sameBal(f, a)); };
+  const work = B.txs.length + (M.pD && M.pD.list.length ? 1 : 0) + (M.pT ? M.pT.fresh.length : 0) + (M.pR && M.pR.list.length && !M.pR.part && M.pR.fresh.length ? 1 : 0) + M.bank.filter(balOn).length;
+  /* everything that needs no judgement goes first */
+  const stageData = () => {
+    let d = data; const log = [];
+    if (M.pD && M.pD.list.length){ d = applyHoldings(d, M.pD.list, 'degiro', 'DEGIRO', dropOn(M.pD) ? M.pD.gone : []); log.push('DEGIRO, ' + M.pD.list.length + ' holdings, ' + fmt0(M.pD.total)); }
+    if (M.pT){ d = applyDegiroTx(d, M.pT.fresh); if (M.pT.fresh.length) log.push('DEGIRO, ' + nNew(M.pT.fresh.length)); }
+    if (M.pR && M.pR.list.length && !M.pR.part){ d = applyHoldings({ ...d, trTx: M.pR.all }, M.pR.list, 'trade-republic', 'Trade Republic', []); log.push('Trade Republic, ' + fmt0(M.pR.total)); }
+    M.bank.forEach(f => {
+      if (f.iban && !(d.knownIBANs || []).some(i => String(i.iban || '').replace(/\s+/g, '').toUpperCase() === f.iban))
+        d = { ...d, knownIBANs: (d.knownIBANs || []).concat([{ id: uid(), iban: f.iban, owner: OWNERS[f.account], type: f.account === 'joint' ? 'joint' : 'personal' }]) };
+      if (!balOn(f)) return;
+      const a = balanceAsset(d, f), label = f.kind === 'revolut' ? 'Revolut' : f.account === 'joint' ? 'Joint account' : 'Current account';
+      if (f.kind === 'revolut' && !(d.institutions || []).some(i => i.id === 'revolut')) d = { ...d, institutions: (d.institutions || []).concat([{ id:'revolut', name:'Revolut', type:'bank' }]) };
+      d = a ? { ...d, assets: d.assets.map(x => x.id === a.id ? { ...x, value: f.bal.v, lastUpdated: f.bal.date } : x) }
+        : { ...d, assets: d.assets.concat([{ id: uid(), name: label, note: f.kind === 'revolut' ? 'Revolut' : 'ING', value: f.bal.v, category:'savings', institutionId: f.kind === 'revolut' ? 'revolut' : 'ing', owner: f.account, lastUpdated: f.bal.date }]) };
+      log.push((f.kind === 'revolut' ? 'Revolut' : 'ING') + ' balance ' + (f.account === 'joint' ? 'joint' : OWNERS[f.account]) + ', ' + fmt(f.bal.v));
+    });
+    return { d, log };
+  };
+  const finish = (d, log) => { setResult({ log, prev: data }); setData(d); setStaged(null); setStage('done'); };
+  const go = () => { const s = stageData(); if (B.txs.length || B.failures.length){ setStaged(s); setStage('review'); } else finish(s.d, s.log); };
+  if (stage === 'review' && staged) return <ImportModal data={staged.d} initial={{ files: M.bank, ...B }} onClose={() => { setStaged(null); setStage('pick'); }}
+    onCommit={p => { const r = applyBank(staged.d, p); finish(r.data, staged.log.concat([p.txRecords.length + ' transactions' + (r.moved ? ', and ' + r.moved + ' ING payments to Revolut now count as transfers' : '')])); }}/>;
+  const accSel = f => <select value={f.account} aria-label="Whose account" onChange={e => { const v = e.target.value; setFiles(q => q.map(x => x.id === f.id ? { ...x, account: v, sure: true } : x)); }}><option value="sven">Sven</option><option value="charlotte">Charlotte</option><option value="joint">Joint account</option></select>;
+  const range = f => f.from ? (f.from === f.to ? f.from : f.from + ' to ' + f.to) : '';
+  const line = f => {
+    if (isBank(f.kind)){ const b = M.bank.filter(x => x.id === f.id)[0] || f, a = b.bal ? balanceAsset(data, b) : null;
+      return <React.Fragment>
+        <div className="hub-what">{b.fresh ? <b>{nNew(b.fresh)}</b> : 'Nothing new'}{b.known ? ', ' + b.known + ' already in the app' : ''}. <span className="dim">{range(b)}</span></div>
+        <div className="row small" style={{gap:10, flexWrap:'wrap', marginTop:6}}><span className="muted">Account of</span>{accSel(f)}{!f.sure && <span style={{color:'var(--yellow)'}}>New account, check this once</span>}</div>
+        {sameBal(b, a) && <div className="small dim" style={{marginTop:6}}>Balance already right, {fmt(b.bal.v)}.</div>}
+        {b.bal && !sameBal(b, a) && <label className="row small" style={{gap:8, marginTop:8, cursor:'pointer'}}><input type="checkbox" checked={!!balOn(b)} onChange={e => setBal(q => ({ ...q, [f.id]: e.target.checked }))}/>
+          <span>{a ? 'Update ' + a.name + ' from ' + fmt0(a.value) + ' to ' : 'Add this account to Net Worth with '}<b>{fmt(b.bal.v)}</b> <span className="dim">on {b.bal.date}</span></span></label>}
+      </React.Fragment>; }
+    if (f.kind === 'degiro'){ if (f !== M.dg) return <div className="hub-what dim">A newer portfolio file is in the list, this one is skipped.</div>; const p = M.pD, n = p.list.filter(x => !x.a);
+      return p.list.length === 0 ? <div className="hub-what red">No holdings found in this file.</div> : <React.Fragment>
+        <div className="hub-what"><b>{p.list.length} holdings, {fmt0(p.total)}</b>, was {fmt0(p.before)}.{n.length ? ' ' + n.length + ' new.' : ''}</div>
+        {placer(p, 'degiro')}
+        {p.gone.length > 0 && <label className="row small" style={{gap:8, marginTop:8, cursor:'pointer'}}><input type="checkbox" checked={dropOn(p)} onChange={e => setDrop(e.target.checked)}/> <span>Remove what is no longer in the file: {p.gone.map(a => a.name).join(', ')}</span></label>}
+      </React.Fragment>; }
+    if (f.kind === 'degiro-tx') return <div className="hub-what">{M.pT.fresh.length ? <b>{nNew(M.pT.fresh.length)}</b> : 'Nothing new'}{M.pT.n > M.pT.fresh.length ? ', ' + (M.pT.n - M.pT.fresh.length) + ' already in the app' : ''}. Updates the growth curve and your average cost.</div>;
+    if (f.kind === 'tr'){ const p = M.pR; return p.part
+        ? <div className="hub-what red">This file misses earlier purchases, so the total would be too low. Export again with All transactions.</div>
+        : p.list.length === 0 ? <div className="hub-what red">No purchases found in this file.</div>
+        : !p.fresh.length ? <div className="hub-what">Nothing new, already in the app.</div>
+        : <React.Fragment><div className="hub-what"><b>{p.list.map(x => x.name + ', ' + String(x.q).replace('.', ',') + ' shares, ' + fmt0(x.v)).join('. ')}</b>. <span className="dim">Valued at the last price you paid{p.list[0].on ? ', ' + p.list[0].on : ''}.{p.crypto ? ' Crypto rows are skipped.' : ''}</span></div>{placer(p, 'trade-republic')}</React.Fragment>; }
+    if (f.kind === 'degiro-acc') return <div className="hub-what">This is the account statement. Fintrack needs <b>Portfolio</b> or <b>Transactions</b> from DEGIRO.</div>;
+    if (f.kind === 'json') return <div className="hub-what">This looks like a backup. Restore it under History.</div>;
+    return <div className="hub-what red">Fintrack does not know this file. Use the CSV export from ING, Revolut, DEGIRO or Trade Republic, unchanged.</div>;
+  };
+  return (
+    <div className="modal-back" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal hub" role="dialog" aria-modal="true" aria-label="Import files" tabIndex={-1} ref={box}>
+        <div className="spread" style={{marginBottom:6}}><h2 style={{margin:0}}>{stage === 'done' ? 'Your data is up to date' : 'Import files'}</h2><button className="btn" onClick={onClose}>Close</button></div>
+        {stage === 'pick' && <React.Fragment>
+          <div className={'hub-drop' + (over ? ' over' : '') + (files.length ? ' small-drop' : '')} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setOver(false); add(e.dataTransfer.files); }}>
+            <button className={'btn ' + (files.length ? '' : 'btn-blue')} onClick={() => pick.current && pick.current.click()}>{files.length ? 'Add more files' : 'Choose files'}</button>
+            {!files.length && <div className="sub">or drop them here, all at once. They stay on this device.</div>}
+            <input ref={pick} type="file" multiple accept=".csv,.txt,text/csv,text/plain,application/vnd.ms-excel" style={{display:'none'}} onChange={e => { add(e.target.files); e.target.value = ''; }}/>
+          </div>
+          {files.map(f => <div key={f.id} className={'hub-file k-' + f.kind}><div className="spread" style={{gap:10}}><span className="hub-kind">{FILE_KIND[f.kind]}</span><span className="hub-name dim">{f.name}</span>
+            <button className="btn-icon" aria-label={'Remove ' + f.name} onClick={() => setFiles(q => q.filter(x => x.id !== f.id))}>✕</button></div>{line(f)}</div>)}
+          {busy && <div className="sub">Reading…</div>}
+          {files.length > 0 && <div className="hub-go">
+            {B.pending > 0 && <div className="sub">{B.pending === 1 ? '1 Revolut payment that was' : B.pending + ' Revolut payments that were'} pending or declined {B.pending === 1 ? 'is' : 'are'} left out.</div>}
+            <button className="btn btn-blue" disabled={!work && !B.failures.length} onClick={go}>{!work && !B.failures.length ? 'Nothing new to import' : B.txs.length ? B.txs.length === 1 ? 'Check 1 transaction' : 'Check ' + B.txs.length + ' transactions' : 'Import'}</button>
+            {unsure > 0 && <span className="sub">{unsure === 1 ? '1 still needs a category.' : unsure + ' still need a category.'}</span>}
+          </div>}
+          {!files.length && <div className="hub-src">{SOURCES.map(s => { const dt = sourceDate(data, s[0]), n = daysOld(dt); return (
+            <div key={s[0]} className="hub-s"><button className="hub-sh" aria-expanded={how === s[0]} onClick={() => setHow(how === s[0] ? null : s[0])}><span><b>{s[1]}</b><span className="sub" style={{display:'block'}}>{s[2]}</span></span>
+              <span className={'num small ' + (n === null ? 'dim' : n > 35 ? 'red' : 'green')}>{n === null ? 'not imported yet' : n < 1 ? 'today' : 'up to ' + dt}</span></button>
+              {how === s[0] && <div className="hub-how reveal-in">{s[3]}</div>}</div>); })}
+            <div className="sub">Tap a name to see where to find the file.</div></div>}
+        </React.Fragment>}
+        {stage === 'done' && result && <div className="stack">
+          <ul className="hub-log">{result.log.length ? result.log.map((x, i) => <li key={i}>{x}</li>) : <li>Nothing changed</li>}</ul>
+          <div className="row" style={{gap:8, flexWrap:'wrap'}}>
+            <button className="btn btn-blue" onClick={() => { setTab('history'); onClose(); }}>Save this month’s snapshot</button>
+            <button className="btn" onClick={() => { setTab('budget'); onClose(); }}>See the budget</button>
+            <button className="btn" onClick={() => { setData(result.prev); setResult(null); setFiles([]); setStage('pick'); }}>Undo everything</button>
+          </div></div>}
+      </div>
+    </div>
+  );
+}
+
+/* ============================ Review of imported transactions ============================ */
+function ImportModal({ data, initial, onClose, onCommit }){
+  const stage = 'review', files = initial.files, dupCount = initial.dups;
+  const [txs, setTxs] = useState(initial.txs);
+  const [failures, setFailures] = useState(initial.failures);
   const [filterCat, setFilterCat] = useState('all');
   const [selected, setSelected] = useState({});
   const [bulkCat, setBulkCat] = useState('');
@@ -6915,73 +7191,9 @@ function ImportModal({ data, onClose, onCommit }){
   const [activeIdx, setActiveIdx] = useState(0);
   const [editingDesc, setEditingDesc] = useState(null);
   const [descDraft, setDescDraft] = useState('');
-  const fileRef = useRef(null);
 
   const cats = budgetCats(data);
   const hotkeys = cats.slice(0, 9);
-
-  const suggestAccount = name => (data.fileAccountMap || {})[String(name).replace(/\d+/g, '#')] || 'sven';
-
-  const addFiles = list => {
-    const arr = Array.from(list);
-    Promise.all(arr.map(f => readFileSmart(f).then(text => ({
-      name: f.name, account: suggestAccount(f.name), text,
-      preview: parseCSV(text).rows.slice(0, 4),
-    })))).then(parsed => setFiles(prev => [...prev, ...parsed]));
-  };
-  const setAccount = (i, acc) => setFiles(prev => prev.map((f, k) => k === i ? { ...f, account: acc } : f));
-  const removeFile = i => setFiles(prev => prev.filter((_, k) => k !== i));
-
-  const parseAll = () => {
-    const knownHashes = new Set();
-    (data.importHistory || []).forEach(h => (h.hashes || []).forEach(x => knownHashes.add(x)));
-    (data.transactions || []).forEach(t => { if (t.hash) knownHashes.add(t.hash); });
-    const ibanSet = new Set((data.knownIBANs || []).map(i => String(i.iban || '').replace(/\s+/g, '').toUpperCase()));
-
-    const out = [], fails = []; let dups = 0; const batch = new Set();
-    files.forEach(f => {
-      const { rows } = parseCSV(f.text);
-      if (rows.length < 2){ fails.push({ file:f.name, raw:'(empty or unreadable file)', reason:'No data rows', fix:{date:'',desc:'',amount:''}, account:f.account }); return; }
-      const get = fieldGetter(rows[0]);
-      rows.slice(1).forEach(row => {
-        try {
-          const dateRaw = get(row, ['datum','date']);
-          const date = parseINGDate(dateRaw);
-          if (!date) throw new Error('Unrecognised date "' + dateRaw + '"');
-          const name = get(row, ['naam/omschrijving','naam','omschrijving','name/description','description']);
-          const mede = get(row, ['mededelingen','notifications']);
-          let amount = parseDutchAmount(get(row, ['bedrag(eur)','bedrag','amount(eur)','amount']));
-          if (isNaN(amount)) throw new Error('Unrecognised amount');
-          const afbij = get(row, ['afbij','af/bij','debit/credit']).toLowerCase();
-          if (afbij === 'af') amount = -Math.abs(amount);
-          else if (afbij === 'bij') amount = Math.abs(amount);
-          const counter = get(row, ['tegenrekening','counterparty']).replace(/\s+/g, '').toUpperCase();
-          const isTransfer = (!!counter && ibanSet.has(counter))
-            || (!counter && /spaarrekening/i.test(mede))
-            || /\b(flatex|degiro|trade ?republic)\b/i.test(name + ' ' + mede);
-          const merchant = extractMerchant(name, mede);
-          const descRaw = (name + (mede ? ' · ' + mede : '')).slice(0, 140);
-          const hash = djb2(date + '|' + amount.toFixed(2) + '|' + normKey(name));
-          if (knownHashes.has(hash) || batch.has(hash)){ dups++; return; }
-          batch.add(hash);
-          const tx = { tid: uid(), date, amount, account: f.account,
-            descClean: merchant, descRaw, customDesc: null,
-            fingerprint: fingerprint(merchant), hash, isTransfer,
-            ingCategoryName: get(row, ['categorie','category']) || null,
-            categoryId: null, status: 'none', source: null, ruleId: null };
-          if (!isTransfer) categorizeTx(tx, data);
-          tx.engineCategoryId = tx.categoryId;
-          out.push(tx);
-        } catch(err){
-          fails.push({ file: f.name, raw: row.join(' ; ').slice(0, 160), reason: err.message,
-            fix: { date:'', desc:'', amount:'' }, account: f.account });
-        }
-      });
-    });
-    out.sort((a, b) => b.date.localeCompare(a.date));
-    setTxs(out); setFailures(fails); setDupCount(dups);
-    setStage('review'); setActiveIdx(0);
-  };
 
   /* review helpers */
   const visible = txs.filter(t =>
@@ -7068,7 +7280,7 @@ function ImportModal({ data, onClose, onCommit }){
       description: t.customDesc || (cleanOn ? t.descClean : t.descRaw),
       raw: t.descRaw, amount: t.amount, account: t.account,
       categoryId: t.categoryId, source: t.source || 'manual-review',
-      hash: t.hash, isTransfer: t.isTransfer, ing: !!t.ingCategoryName,
+      hash: t.hash, isTransfer: t.isTransfer, ing: !!t.ingCategoryName, bank: t.bank || null,
     }));
     /* reconciliation vs ING's own tags, expenses in this batch */
     let recon = null;
@@ -7123,51 +7335,9 @@ function ImportModal({ data, onClose, onCommit }){
     <div className="modal-back" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal">
         <div className="spread mb">
-          <h2 style={{margin:0}}>📤 Import ING CSV {stage === 'review' && <span className="muted small">— review before committing</span>}</h2>
+          <h2 style={{margin:0}}>Check your transactions</h2>
           <button className="btn" onClick={onClose}>✕ Close</button>
         </div>
-
-        {stage === 'intake' && (
-          <div className="stack">
-            <div className="card" style={{background:'var(--bg)', borderStyle:'dashed', textAlign:'center', padding:'28px 16px'}}>
-              <div className="mb">Drop in one or more ING CSV exports — personal, Charlotte's, and joint can go in together.</div>
-              <button className="btn btn-blue" onClick={() => fileRef.current && fileRef.current.click()}>Choose CSV files…</button>
-              <input ref={fileRef} type="file" accept=".csv,text/csv" multiple style={{display:'none'}}
-                onChange={e => { addFiles(e.target.files); e.target.value = ''; }}/>
-            </div>
-            {files.map((f, i) => (
-              <div key={i} className="card" style={{background:'var(--bg)'}}>
-                <div className="spread mb" style={{flexWrap:'wrap', gap:8}}>
-                  <span style={{fontWeight:700}}>📄 {f.name}</span>
-                  <span className="row" style={{gap:8}}>
-                    <label className="row small muted" style={{gap:6}}>Account:
-                      <select value={f.account} onChange={e => setAccount(i, e.target.value)}>
-                        <option value="sven">Sven</option>
-                        <option value="charlotte">Charlotte</option>
-                        <option value="joint">Joint</option>
-                      </select>
-                    </label>
-                    <button className="btn-icon" title="Remove file" onClick={() => removeFile(i)}>✖️</button>
-                  </span>
-                </div>
-                <div className="review-wrap" style={{maxHeight:120}}>
-                  <table>
-                    <tbody>
-                      {f.preview.map((r, ri) => (
-                        <tr key={ri}>{r.slice(0, 7).map((cell, ci) =>
-                          <td key={ci} className={ri === 0 ? 'dim small' : 'small'} style={{whiteSpace:'nowrap', maxWidth:140, overflow:'hidden', textOverflow:'ellipsis'}}>{cell}</td>)}</tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ))}
-            {files.length > 0 &&
-              <button className="btn btn-blue" style={{alignSelf:'flex-end'}} onClick={parseAll}>
-                Parse {files.length} file{files.length > 1 ? 's' : ''} →
-              </button>}
-          </div>
-        )}
 
         {stage === 'review' && (
           <div className="stack">
@@ -7652,300 +7822,6 @@ function SettingsTab({ data, setData, sync }){
 }
 
 /* ============================ Broker portfolio CSV import (DEGIRO + Trade Republic) ============================ */
-function BrokerImportModal({ data, onClose, onCommit }){
-  const fileRef = useRef(null);
-  const [broker, setBroker] = useState('degiro');     // 'degiro' (portfolio) | 'degiro-tx' (transactions/cost) | 'trade-republic'
-  const [rows, setRows] = useState(null);
-  const [mode, setMode] = useState(null);             // 'portfolio' | 'transaction' | 'degirocost'
-  const [err, setErr] = useState(null);
-  const stockAssets = data.assets.filter(a => a.category === 'stocks');
-  const instId = broker.indexOf('degiro') === 0 ? 'degiro' : 'trade-republic';
-  const pool = stockAssets.filter(a => a.institutionId === instId);   // never touch another broker's holdings
-  const [removeGone, setRemoveGone] = useState(true);
-
-  const STOP = ['the','etf','inc','corp','plc','holding','holdings','ord','reg','nv','sa','ag',
-    'common','stock','stocks','shares','share','class','co','company','ucits','acc','dist','usd','eur','core'];
-  const norm = s => String(s||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
-  const toks = s => norm(s).split(' ').filter(w => w.length > 2 && STOP.indexOf(w) === -1);
-  const matchAsset = (product, isin) => {
-    if (isin){
-      const byIsin = pool.find(a => a.isin && a.isin.toUpperCase() === isin.toUpperCase());
-      if (byIsin) return byIsin.id;
-    }
-    const pt = toks(product); let best = null, bestScore = 0;
-    pool.forEach(a => {
-      if (isin && a.isin && a.isin.toUpperCase() !== isin.toUpperCase()) return;   // different security
-      const at = toks(a.name);
-      const shared = pt.filter(w => at.indexOf(w) !== -1).length;
-      const score = shared / Math.max(1, Math.min(pt.length, at.length));
-      if (shared > 0 && score > bestScore){ bestScore = score; best = a.id; }
-    });
-    return bestScore >= 0.5 ? best : null;
-  };
-  const num = v => { const n = parseDutchAmount(v); return isNaN(n) ? 0 : n; };
-  const signedNum = v => {                            // keep a leading minus if present
-    const neg = /^\s*-/.test(String(v||''));
-    const n = num(v); return neg ? -Math.abs(n) : n;
-  };
-
-  /* DEGIRO: one row per holding, current value in EUR */
-  const parsePortfolio = parsed => {
-    const get = fieldGetter(parsed[0]);
-    const out = [];
-    parsed.slice(1).forEach(r => {
-      const product = get(r, ['product','productnaam','naam','name']);
-      if (!product) return;
-      const isin = get(r, ['symbool/isin','isin','symbol/isin','symboolisin']);
-      const qty  = parseDutchAmount(get(r, ['aantal','quantity','amount']));
-      const value = parseDutchAmount(get(r, ['waardeineur','waardeineuro','valueineur','value','waarde']));
-      if (isNaN(value)) return;
-      if (/^cash\b/i.test(product)){                  // EUR + USD cash lines -> one cash position
-        const c = out.find(x => x.isCash);
-        if (c){ c.value = Math.round((c.value + value) * 100) / 100; return; }
-        const cashAsset = pool.find(a => /^cash/i.test(a.name));
-        out.push({ key:uid(), product:'Cash (DEGIRO)', isin:'', shares:null, value, isCash:true,
-          cost:null, lastRate:null, mapTo: cashAsset ? cashAsset.id : '__new__' });
-        return;
-      }
-      out.push({ key:uid(), product, isin:isin || '', shares:isNaN(qty) ? null : qty, value,
-        cost:null, lastRate:null, mapTo: matchAsset(product, isin) || '__new__' });
-    });
-    return out;
-  };
-
-  /* Trade Republic: transaction history → aggregate net shares + estimate value from last trade price */
-  const parseTransactions = parsed => {
-    const get = fieldGetter(parsed[0]);
-    const groups = {};
-    parsed.slice(1).forEach(r => {
-      const type = get(r, ['type','transactietype','art','transaction','transactiontype']).toLowerCase();
-      const assetType = get(r, ['assettype','asset type','soort']).toLowerCase();
-      const name = get(r, ['name','instrumentname','asset','product','naam','omschrijving']);
-      const isin = get(r, ['instrument','isin','symbool/isin','wkn/isin']);
-      if (!name && !isin) return;
-      if (assetType && /crypto/.test(assetType)) return;                     // skip crypto lines
-      const dateRaw = get(r, ['date','timestamp','datum','executiondate']);
-      const date = parseINGDate((dateRaw.match(/\d{4}-\d{2}-\d{2}/) || dateRaw.match(/\d{2}-\d{2}-\d{4}/) || [''])[0]) || dateRaw;
-      let sh = signedNum(get(r, ['shares','aantal','quantity','anzahl','stück','stuks','nominal']));
-      const rate = num(get(r, ['rate','price','kurs','koers','priceper','pricepershare','prijs','averageprice']));
-      if (!sh) return;                                                       // dividends/cash have no shares
-      if (/(sale|sell|verkoop|verkauf|sell-out)/.test(type) && sh > 0) sh = -sh;
-      const key = (isin || name).toUpperCase();
-      if (!groups[key]) groups[key] = { name, isin, shares:0, cost:0, lastRate:rate || 0, lastDate:'' };
-      groups[key].shares += sh;
-      if (sh > 0) groups[key].cost += sh * rate;
-      if (rate && (!groups[key].lastDate || String(date) >= groups[key].lastDate)){ groups[key].lastRate = rate; groups[key].lastDate = String(date); }
-      if (!groups[key].name && name) groups[key].name = name;
-      if (!groups[key].isin && isin) groups[key].isin = isin;
-    });
-    return Object.keys(groups).map(k => {
-      const g = groups[k];
-      const shares = Math.round(g.shares * 1e6) / 1e6;
-      return { key:uid(), product:g.name || k, isin:g.isin || '', shares,
-        lastRate:g.lastRate, value: shares * g.lastRate, cost:g.cost,
-        mapTo: matchAsset(g.name, g.isin) || '__new__' };
-    }).filter(r => r.shares > 0.000001);
-  };
-
-  /* DEGIRO: transaction history -> average cost basis (EUR) for the shares still held. */
-  /* Same ledger as the Portfolio tab: fees included, sells release cost pro rata, splits do not
-     dilute the average. */
-  const parseDegiroCost = parsed => {
-    const get = fieldGetter(parsed[0]);
-    const tx = [];
-    parsed.slice(1).forEach((r, i) => {
-      const name = get(r, ['product','naam','name','productnaam']);
-      const isin = get(r, ['isin','symbool/isin','symboolisin']);
-      if (!name && !isin) return;
-      const sh = signedNum(get(r, ['aantal','quantity','shares','amount']));
-      if (!sh) return;                                          // skip cash/dividend/fee rows
-      let eur = parseDutchAmount(get(r, ['waardeeur','waarde','valueeur','value']));
-      eur = isNaN(eur) ? 0 : Math.abs(eur);                     // EUR value of the trade
-      let tot = parseDutchAmount(get(r, ['totaaleur','totaal','total']));
-      if (isNaN(tot)) tot = sh > 0 ? -eur : eur;                // no total column: value, no fees
-      const dRaw = get(r, ['datum','date']);
-      const date = parseINGDate(dRaw) || String(dRaw);
-      const time = get(r, ['tijd','time']) || String(100000 - i);   // exports are newest first
-      tx.push({ date, time, name, isin: (isin || name).toUpperCase(), qty: sh, valueEur: eur, totalEur: tot });
-    });
-    return ledgerFromTx(tx).held.map(p => ({ key:uid(), product:p.name || p.isin, isin:/^[A-Z]{2}[0-9A-Z]{10}$/.test(p.isin) ? p.isin : '',
-      shares: Math.round(p.qty * 1e6) / 1e6, cost: Math.round(p.cost * 100) / 100, value:null, lastRate:null,
-      mapTo: matchAsset(p.name, /^[A-Z]{2}[0-9A-Z]{10}$/.test(p.isin) ? p.isin : '') || '__new__' }));
-  };
-
-  const onFile = e => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    readFileSmart(f).then(text => {
-      const parsed = parseCSV(text).rows;
-      if (parsed.length < 2){ setErr('No rows found in this CSV.'); return; }
-      const m = broker === 'trade-republic' ? 'transaction' : broker === 'degiro-tx' ? 'degirocost' : 'portfolio';
-      const out = m === 'portfolio' ? parsePortfolio(parsed)
-                : m === 'degirocost' ? parseDegiroCost(parsed)
-                : parseTransactions(parsed);
-      if (!out.length){
-        setErr(m === 'portfolio'
-          ? 'No value column found. A DEGIRO Portfolio export has a "Waarde in EUR" / "Value in EUR" column — make sure you exported Portfolio, not transactions.'
-          : m === 'degirocost'
-          ? 'No share transactions found. Use the DEGIRO Transactions export (Activity → Transactions → Export), which lists each individual buy and sell.'
-          : 'No share transactions found. In Trade Republic use Profile → Account Statements → Transaction Export, then pick that CSV here.');
-        return;
-      }
-      setErr(null); setMode(m); setRows(out); e.target.value = '';
-    }).catch(er => setErr('Could not read file: ' + er.message));
-  };
-
-  const setMap = (key, v) => setRows(rows.map(r => r.key === key ? { ...r, mapTo:v } : r));
-  const gone = (rows && mode === 'portfolio') ? pool.filter(a => !rows.some(r => r.mapTo === a.id)) : [];
-
-  const commit = () => {
-    let assets = [...data.assets];
-    const institutionId = broker.indexOf('degiro') === 0 ? 'degiro' : 'trade-republic';
-    const tag = institutionId === 'trade-republic' ? 'Trade Republic' : 'DEGIRO';
-    const setsValue = mode !== 'degirocost';            // cost-only import leaves value alone
-    let updated = 0, added = 0, removed = 0;
-    const merged = {};                                  // two rows on one holding add up, never overwrite
-    rows.forEach(r => {
-      if (r.mapTo === '__skip__' || r.mapTo === '__new__') return;
-      const m = merged[r.mapTo];
-      if (!m){ merged[r.mapTo] = { ...r }; return; }
-      m.value = (m.value || 0) + (r.value || 0);
-      m.cost = (m.cost || 0) + (r.cost || 0) || null;
-      m.shares = (m.shares != null && r.shares != null) ? m.shares + r.shares : null;
-    });
-    const commitRows = rows.filter(r => r.mapTo === '__new__')
-      .concat(Object.keys(merged).map(k => merged[k]));
-    commitRows.forEach(r => {
-      const cost = ((mode === 'transaction' || mode === 'degirocost') && r.cost > 0) ? Math.round(r.cost*100)/100 : null;
-      if (r.mapTo === '__new__'){
-        assets.push({ id:uid(), name:r.product, note:tag,
-          value:(setsValue ? r.value : (r.cost || 0)), category:'stocks', institutionId, isin:r.isin || null,
-          quantity:(r.shares != null ? r.shares : null), costBasis:cost, lastUpdated:ISO(TODAY) });
-        added++;
-      } else {
-        assets = assets.map(a => a.id === r.mapTo
-          ? { ...a, value:(setsValue ? r.value : a.value), isin:(r.isin || a.isin || null),
-              quantity:(r.shares != null ? r.shares : a.quantity),
-              costBasis:(cost != null ? cost : a.costBasis), lastUpdated:ISO(TODAY) } : a);
-        updated++;
-      }
-    });
-    if (mode === 'portfolio' && removeGone && gone.length){
-      const goneIds = gone.map(a => a.id);
-      assets = assets.filter(a => goneIds.indexOf(a.id) === -1);
-      removed = goneIds.length;
-    }
-    onCommit(assets, tag + (mode === 'degirocost' ? ' cost-basis import' : ' import') + ': updated ' + updated +
-      ', added ' + added + ' position' + (added === 1 ? '' : 's') +
-      (removed ? ', removed ' + removed + ' sold' : '') +
-      (mode === 'transaction' ? ' · values estimated from last trade price'
-        : mode === 'degirocost' ? ' · current values left as-is' : '') + '.');
-  };
-
-  const nMatch = rows ? rows.filter(r => r.mapTo !== '__skip__' && r.mapTo !== '__new__').length : 0;
-  const nNew   = rows ? rows.filter(r => r.mapTo === '__new__').length : 0;
-  const nSkip  = rows ? rows.filter(r => r.mapTo === '__skip__').length : 0;
-
-  return (
-    <div className="modal-back" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal">
-        <div className="spread mb">
-          <h2 style={{margin:0}}>📥 Import broker CSV</h2>
-          <button className="btn" onClick={onClose}>✕ Close</button>
-        </div>
-
-        {!rows && (
-          <div className="stack">
-            <div className="row" style={{gap:8, flexWrap:'wrap'}}>
-              <label className="row small muted" style={{gap:6}}>Broker:
-                <select value={broker} onChange={e => { setBroker(e.target.value); setErr(null); }}>
-                  <option value="degiro">DEGIRO — Portfolio export (current values)</option>
-                  <option value="degiro-tx">DEGIRO — Transactions export (cost basis)</option>
-                  <option value="trade-republic">Trade Republic — Transaction export</option>
-                </select>
-              </label>
-            </div>
-            <div className="card" style={{background:'var(--bg)', borderStyle:'dashed', textAlign:'center', padding:'24px'}}>
-              {broker === 'degiro'
-                ? <div className="mb small muted">DEGIRO: <b>Portfolio → Export → Portfolio</b>. Values arrive in EUR, so every position updates at once.</div>
-                : broker === 'degiro-tx'
-                ? <div className="mb small muted">DEGIRO: <b>Activity → Transactions → Export</b>. The app reads every buy and sell and computes your average cost basis in EUR. Current values are left untouched — use the Portfolio export for those.</div>
-                : <div className="mb small muted">Trade Republic: <b>Profile → Account Statements → Transaction Export → Create</b>. This is a transaction history — the app sums your net shares and estimates value from your last trade price.</div>}
-              <button className="btn btn-blue" onClick={() => fileRef.current && fileRef.current.click()}>Choose CSV…</button>
-              <input ref={fileRef} type="file" accept=".csv,text/csv" style={{display:'none'}} onChange={onFile}/>
-            </div>
-            {err && <div className="small red">{err}</div>}
-          </div>
-        )}
-
-        {rows && (
-          <div className="stack">
-            <div className="small muted">
-              {mode === 'transaction'
-                ? 'Reconstructed from your Trade Republic transactions. Value = net shares × your last trade price (an estimate — adjust on the Holdings list after importing).'
-                : mode === 'degirocost'
-                ? 'Average cost basis (EUR) computed from your DEGIRO transactions. Applying this fills cost basis and gain — your current values stay exactly as they are.'
-                : 'Matched to existing holdings by ISIN or name. Check the matches, then apply.'}
-            </div>
-            <div className="review-wrap">
-              <table>
-                <thead>
-                  {mode === 'transaction'
-                    ? <tr><th>Position</th><th className="r">Net shares</th><th className="r">Last price</th><th className="r">Est. value</th><th>Maps to holding</th></tr>
-                    : mode === 'degirocost'
-                    ? <tr><th>Position</th><th className="r">Net shares</th><th className="r">Cost basis (EUR)</th><th>Maps to holding</th></tr>
-                    : <tr><th>DEGIRO product</th><th className="r">Qty</th><th className="r">Value (EUR)</th><th>Maps to holding</th></tr>}
-                </thead>
-                <tbody>
-                  {rows.map(r => (
-                    <tr key={r.key}>
-                      <td style={{fontWeight:600}}>{r.product}{r.isin && <span className="dim small num"> · {r.isin}</span>}</td>
-                      {mode === 'transaction'
-                        ? <React.Fragment>
-                            <td className="r num">{(+r.shares).toLocaleString('nl-NL',{maximumFractionDigits:4})}</td>
-                            <td className="r num muted">{r.lastRate ? fmt(r.lastRate) : '—'}</td>
-                            <td className="r num" style={{fontWeight:700}}>{fmt(r.value)}</td>
-                          </React.Fragment>
-                        : mode === 'degirocost'
-                        ? <React.Fragment>
-                            <td className="r num">{(+r.shares).toLocaleString('nl-NL',{maximumFractionDigits:4})}</td>
-                            <td className="r num" style={{fontWeight:700}}>{r.cost ? fmt(r.cost) : '—'}</td>
-                          </React.Fragment>
-                        : <React.Fragment>
-                            <td className="r num">{r.shares == null ? '—' : (+r.shares).toLocaleString('nl-NL',{maximumFractionDigits:4})}</td>
-                            <td className="r num" style={{fontWeight:700}}>{fmt(r.value)}</td>
-                          </React.Fragment>}
-                      <td>
-                        <select value={r.mapTo} onChange={e => setMap(r.key, e.target.value)}>
-                          <option value="__new__">➕ Add as new position</option>
-                          <option value="__skip__">Skip this row</option>
-                          {pool.map(a => <option key={a.id} value={a.id}>{a.name} ({fmt0(a.value)})</option>)}
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {gone.length > 0 && (
-              <label className="row small" style={{gap:8}}>
-                <input type="checkbox" checked={removeGone} onChange={e => setRemoveGone(e.target.checked)}/>
-                <span>Not in this export, remove as sold: <b>{gone.map(a => a.name).join(', ')}</b></span>
-              </label>
-            )}
-            <div className="spread" style={{flexWrap:'wrap', gap:10}}>
-              <span className="small muted">{nMatch} matched · {nNew} new · {nSkip} skipped</span>
-              <span className="row" style={{gap:8}}>
-                <button className="btn" onClick={() => { setRows(null); setMode(null); }}>← Back</button>
-                <button className="btn btn-blue" onClick={commit}>Apply to holdings</button>
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 /* ============================ Spending insights (trends + subscriptions) ============================ */
 function cleanLabel(desc){
@@ -7980,7 +7856,7 @@ function detectSubscriptions(transactions){
 function SpendingInsights({ data, lens = 'sven' }){
   const cats = (data.categories||[]).filter(c => c.type === 'variable');
   const byMonth = {};
-  (data.transactions||[]).filter(t => t.amount < 0 && !t.isTransfer && catOf(data, t.categoryId).type === 'variable' && lensMatch(t.account, lens))
+  (data.transactions||[]).filter(t => t.amount < 0 && !t.isTransfer && catOf(data, t.categoryId).type === 'variable' && txInLens(t.account, lens))
     .forEach(t => {
       const mk = t.date.slice(0,7);
       byMonth[mk] = byMonth[mk] || {};
@@ -7992,7 +7868,7 @@ function SpendingInsights({ data, lens = 'sven' }){
     cats.forEach(c => { row[c.id] = Math.round(((byMonth[mk] || {})[c.id] || 0) * 100) / 100; });
     return row;
   });
-  const subs = detectSubscriptions((data.transactions || []).filter(t => lensMatch(t.account, lens)));
+  const subs = detectSubscriptions((data.transactions || []).filter(t => txInLens(t.account, lens)));
   const subTotal = subs.reduce((s,x) => s + x.monthly, 0);
 
   if (months.length === 0 && subs.length === 0) return null;
@@ -8811,6 +8687,7 @@ function PhoneBar({ tab, setTab }){
   return (
     <React.Fragment>
       {open && <div className="sheet-back" onClick={() => setOpen(false)}><div className="sheet" onClick={e => e.stopPropagation()}>
+        <button onClick={() => { setOpen(false); openImport(); }}>Import files</button>
         {rest.map(t => <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}>{t.title || t.label}</button>)}
       </div></div>}
       <nav className="phonebar" aria-label="Main">
@@ -8900,7 +8777,9 @@ function DashboardTab({ data, lens = 'sven', setTab }){
   if (lens === 'ours' && !(income.charlotte > 0))
     nudges.push({ t:'Charlotte’s income is still €0', to:'budget', go:'Budget' });
   if (!ptx.length)
-    nudges.push({ t:'Import DEGIRO Transactions.csv for the growth chart', to:'portfolio', go:'Portfolio' });
+    nudges.push({ t:'Import your DEGIRO transactions for the growth chart', act: openImport, go:'Import' });
+  const bankAge = lens === 'charlotte' ? null : daysOld(sourceDate(data, 'ing'));
+  if (bankAge !== null && bankAge > 40) nudges.unshift({ t:'Your ING spending stops at ' + sourceDate(data, 'ing') + ', drop in the newer files', act: openImport, go:'Import' });
 
   /* v64 checks across the cards */
   const roomD = monthRoom(data, lens), fiveD = fivePlanModel(data, lens), mchkD = lensMatch('sven', lens) ? mortgageCheck(data) : null;
@@ -9022,7 +8901,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
           {nudges.length === 0
             ? <div className="sub">Nothing outstanding — the numbers are as current as your last update.</div>
             : nudges.map((n,i) => (
-                <button key={i} className="nudge" onClick={() => setTab(n.to, n.sub)}>
+                <button key={i} className="nudge" onClick={() => n.act ? n.act() : setTab(n.to, n.sub)}>
                   <span className="n-ico" aria-hidden="true">●</span>
                   <span>{n.t}</span>
                   <span className="n-go">{n.go} →</span>
@@ -9067,7 +8946,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
         <ImpulseBuy data={data} lens={lens}/>
       </div>
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>v66</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>v67</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
@@ -9101,6 +8980,16 @@ function FinanceModel(){
   const [ind, setInd] = useState({ left:0, width:0 });
   const navRef = useRef(null);
   const sync = useCloudSync(data, setData);
+  const [hub, setHub] = useState(null);
+  /* open the import from anywhere, or by dropping files on the page */
+  useEffect(() => {
+    const op = e => setHub({ files: (e.detail || {}).files || null });
+    const isF = e => e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0;
+    const ov = e => { if (isF(e)) e.preventDefault(); };
+    const dr = e => { if (!isF(e)) return; e.preventDefault(); if (e.dataTransfer.files.length) setHub(h => h ? h : { files: Array.from(e.dataTransfer.files) }); };
+    window.addEventListener('fintrack-import', op); window.addEventListener('dragover', ov); window.addEventListener('drop', dr);
+    return () => { window.removeEventListener('fintrack-import', op); window.removeEventListener('dragover', ov); window.removeEventListener('drop', dr); };
+  }, []);
   const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   /* cross-fade the old view into the new one where the browser can, plain switch everywhere else */
   const swap = fn => {
@@ -9195,7 +9084,7 @@ function FinanceModel(){
               onClick={() => setLens(L[0])}>{L[1]}</button>
           ))}
         </div>
-        <div className="head-end"><HeaderPill liquid={liquid} snapshots={data.snapshots} lens={lens}/><ThemeButton/></div>
+        <div className="head-end"><HeaderPill liquid={liquid} snapshots={data.snapshots} lens={lens}/><button className="theme-btn imp-btn" onClick={() => openImport()} aria-label="Import files" title="Import files"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg></button><ThemeButton/></div>
       </div>
 
       <nav className="tabs" role="tablist" ref={navRef}>
@@ -9209,6 +9098,7 @@ function FinanceModel(){
       </nav>
 
       <PhoneBar tab={tab} setTab={setTab}/>
+      {hub && <ImportHub data={data} setData={setData} setTab={setTab} first={hub.files} onClose={() => setHub(null)}/>}
 
       <main key={tab} className={enter.k + ' v' + (enter.n % 2)}>
         {tab === 'dash'     && <DashboardTab data={data} lens={lens} setTab={setTab}/>}

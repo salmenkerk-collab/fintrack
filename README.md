@@ -10,8 +10,9 @@ Sven Finance, a personal household finance dashboard built as a PWA. Single `ind
 - **Net Worth** assets and liabilities, GBP with live FX, crypto prices, per-asset "Counts toward FI" toggle
 - **FIRE** FI number, projection under the Box 3 law adopted in December 2026, Coast FI, AOW and pension bridge model, odds, levers
 - **Plans** the big picture to age 95 with switches, 5 year plan, next home, gifts from parents, savings goals
-- **Budget** a check whether the month carries every plan, ING CSV import, learned categorisation rules, fixed costs, monthly compare
-- **Portfolio** DEGIRO import, growth chart, Time Machine, funds opened up into the companies behind them
+- **Budget** a check whether the month carries every plan, learned categorisation rules, fixed costs, monthly compare
+- **Import** one button for ING (own and joint), Revolut, DEGIRO and Trade Republic exports, each file recognised by itself, undo in one tap
+- **Portfolio** growth chart, Time Machine, funds opened up into the companies behind them
 - **Property, History** today's homes, snapshots and trends
 - **Cloud sync** optional Firebase sync, otherwise JSON backup / restore
 
