@@ -7,6 +7,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Finance">
 <meta name="theme-color" content="#F3EDE2">
+<script>
+/* day or evening: your own choice, otherwise what the device asks for */
+window.__setTheme = function(n, save){
+  document.documentElement.setAttribute('data-theme', n);
+  var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', n === 'night' ? '#1C1C2A' : '#F3EDE2');
+  if (save) try { localStorage.setItem('sven_finance_theme', n); } catch(e){}
+};
+(function(){ var t = null; try { t = localStorage.getItem('sven_finance_theme'); } catch(e){}
+  window.__setTheme(t === 'night' || t === 'day' ? t : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day')); })();
+</script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,7 +49,8 @@
     --text:#211F1B; --muted:#5C574C; --dim:#8A8475;
     --blue:#4A211C; --green:#5E6B3B; --orange:#9A6A34;
     --purple:#988C6C; --red:#A2492B; --yellow:#B98A2E;
-    --gold:#988C6C; --rule:rgba(33,31,27,.14); --rule2:rgba(33,31,27,.08);
+    --gold:#988C6C; --rule:rgba(var(--ink),.14); --rule2:rgba(var(--ink),.08);
+    --ink:33,31,27;
     --mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
@@ -99,12 +110,11 @@
   .msbox.next{ border-color:var(--yellow); color:var(--yellow); }
   .bento{ display:grid; gap:10px; grid-template-columns:minmax(0,1fr); }
   @media(min-width:920px){
-    .bento{ grid-template-columns:213px minmax(0,1fr) 322px;
+    .bento{ grid-template-columns:minmax(0,1fr) minmax(0,1fr) 322px;
       grid-template-areas:
-        "op      session  vitals"
-        "alloc   month    vitals"
-        "alloc   nudges   miles"
-        "impulse impulse  next"; }
+        "month   nudges   vitals"
+        "next    miles    vitals"
+        "alloc   impulse  impulse"; }
     .b-next{grid-area:next}
     .b-op{grid-area:op} .b-session{grid-area:session} .b-vitals{grid-area:vitals}
     .b-alloc{grid-area:alloc} .b-month{grid-area:month} .b-nudges{grid-area:nudges}
@@ -143,7 +153,7 @@
   .brand .wm{ font-family:'Fraunces',Georgia,serif; font-weight:500; font-size:20px; letter-spacing:-.3px; line-height:1.05; }
   .brand .wm .fin{ color:var(--blue); font-style:italic; }
   .brand .tag{ font-size:9.5px; letter-spacing:2px; text-transform:uppercase; color:var(--gold); font-weight:600; margin-top:2px; }
-  .lens{ display:inline-flex; gap:2px; background:rgba(33,31,27,.05); border:1px solid var(--rule); border-radius:12px; padding:3px; }
+  .lens{ display:inline-flex; gap:2px; background:rgba(var(--ink),.05); border:1px solid var(--rule); border-radius:12px; padding:3px; }
   .lens-btn{ border:none; background:none; font:inherit; font-size:12.5px; color:var(--muted); padding:6px 13px; border-radius:9px; cursor:pointer; transition:.15s; }
   .lens-btn:hover{ color:var(--text); }
   .lens-btn.on{ color:var(--bg); font-weight:600; }
@@ -205,7 +215,7 @@
   /* ---------- tables ---------- */
   table{ width:100%; border-collapse:collapse; font-size:13.5px; }
   th{ text-align:left; color:var(--gold); font-size:11px; text-transform:uppercase; letter-spacing:1.6px; font-weight:600; padding:7px 8px; border-bottom:1px solid var(--surface2); }
-  td{ padding:8px; border-bottom:1px solid rgba(33,31,27,.12); vertical-align:middle; }
+  td{ padding:8px; border-bottom:1px solid rgba(var(--ink),.12); vertical-align:middle; }
   tr:last-child td{ border-bottom:none; }
   td.r, th.r{ text-align:right; }
 
@@ -227,8 +237,8 @@
     border-radius:9px; padding:7px 13px; font:inherit; font-size:13px; font-weight:600; cursor:pointer;
   }
   .btn:hover{ border-color:var(--dim); }
-  .btn-blue{ background:var(--blue); border-color:var(--blue); color:#fff; }
-  .btn-blue:hover{ background:#4A211C; }
+  .btn-blue{ background:var(--blue); border-color:var(--blue); color:var(--bg); } html[data-theme="night"] .btn-blue{ background:var(--accent); border-color:var(--accent); }
+  .btn-blue:hover{ filter:brightness(1.12); }
   .btn-green{ background:rgba(74,222,128,.15); border-color:rgba(74,222,128,.4); color:var(--green); }
   .btn-icon{ background:none; border:none; cursor:pointer; font-size:14px; padding:3px 5px; border-radius:6px; opacity:.75; }
   .btn-icon:hover{ opacity:1; background:var(--surface2); }
@@ -254,7 +264,7 @@
   .scen.base{ border-top-color:var(--blue); }
   .scen.opt{ border-top-color:var(--green); }
   .scen .big{ font-size:24px; font-weight:800; }
-  .kv{ display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed rgba(51,65,85,.6); font-size:13px; }
+  .kv{ display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed rgba(var(--ink),.18); font-size:13px; }
   .kv:last-child{ border-bottom:none; }
   .kv .k{ color:var(--muted); }
   .kv .v{ font-weight:700; font-variant-numeric:tabular-nums; }
@@ -277,26 +287,26 @@
   .recharts-tooltip-label, .recharts-tooltip-item{ color:var(--text) !important; font-size:12.5px !important; }
 
   /* ---- modal / CSV import ---- */
-  .modal-back{position:fixed;inset:0;background:rgba(33,31,27,.5);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto;}
+  .modal-back{position:fixed;inset:0;background:rgba(var(--ink),.5);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto;}
   .modal{background:var(--surface);border:1px solid var(--surface2);border-radius:16px;max-width:1080px;width:100%;padding:18px;margin-bottom:40px;}
   .review-wrap{max-height:50vh;overflow:auto;border:1px solid var(--surface2);border-radius:10px;}
   .review-wrap table{font-size:12.5px;}
   .review-wrap th{position:sticky;top:0;background:var(--surface);z-index:2;}
-  .tx-row td{border-bottom:1px solid rgba(51,65,85,.4);}
+  .tx-row td{border-bottom:1px solid rgba(var(--ink),.18);}
   .tx-auto{box-shadow:inset 3px 0 0 var(--green);}
   .tx-sug{box-shadow:inset 3px 0 0 var(--yellow);}
   .tx-none{box-shadow:inset 3px 0 0 var(--red);}
   .tx-transfer{opacity:.55;}
   .tx-active{background:rgba(74,33,28,.10);}
-  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--dim);border-radius:10px;padding:10px 16px;font-size:13px;z-index:60;box-shadow:0 8px 30px rgba(33,31,27,.16);max-width:90vw;}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--dim);border-radius:10px;padding:10px 16px;font-size:13px;z-index:60;box-shadow:0 8px 30px rgba(var(--ink),.16);max-width:90vw;}
   .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);background:var(--bg);border-radius:8px;padding:8px 12px;}
   .legend b{color:var(--text);background:var(--surface2);border-radius:4px;padding:0 5px;margin-right:2px;}
   /* ---- settings ---- */
-  .cat-row{position:relative;display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid rgba(33,31,27,.12);}
+  .cat-row{position:relative;display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid rgba(var(--ink),.12);}
   .drag-row{cursor:grab;}
   .drag-over{outline:2px dashed var(--blue);outline-offset:-2px;border-radius:8px;}
-  .swatch{width:18px;height:18px;border-radius:6px;border:1px solid rgba(33,31,27,.18);cursor:pointer;flex:none;}
-  .pop{position:absolute;z-index:30;background:var(--surface);border:1px solid var(--surface2);border-radius:10px;padding:8px;display:grid;grid-template-columns:repeat(7,28px);gap:4px;box-shadow:0 10px 30px rgba(33,31,27,.18);}
+  .swatch{width:18px;height:18px;border-radius:6px;border:1px solid rgba(var(--ink),.18);cursor:pointer;flex:none;}
+  .pop{position:absolute;z-index:30;background:var(--surface);border:1px solid var(--surface2);border-radius:10px;padding:8px;display:grid;grid-template-columns:repeat(7,28px);gap:4px;box-shadow:0 10px 30px rgba(var(--ink),.18);}
   .pop button{font-size:16px;background:none;border:none;cursor:pointer;border-radius:6px;padding:2px;line-height:1;}
   .pop button:hover{background:var(--surface2);}
   @media (max-width:900px){
@@ -336,7 +346,7 @@
   /* lens switch: a pill that slides, and a tab underline that follows */
   .lens{ position:relative; display:inline-grid; grid-template-columns:repeat(3,1fr); gap:0; }
   .lens-thumb{ position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px) / 3); border-radius:9px; background:var(--accent);
-    transition: transform .42s var(--spring), background .4s ease; box-shadow:0 2px 8px rgba(33,31,27,.18); }
+    transition: transform .42s var(--spring), background .4s ease; box-shadow:0 2px 8px rgba(var(--ink),.18); }
   .lens-btn{ position:relative; z-index:1; text-align:center; transition: color .25s ease, transform .12s ease; }
   .lens-btn.on{ background:none; }
   .lens-btn:active{ transform:scale(.95); }
@@ -350,11 +360,11 @@
 
   /* surfaces */
   .card, .panel{ transition: border-color .2s ease, box-shadow .25s ease; }
-  .card:hover, .panel:hover{ box-shadow:0 6px 22px rgba(33,31,27,.06); }
+  .card:hover, .panel:hover{ box-shadow:0 6px 22px rgba(var(--ink),.06); }
   .statbox{ transition: transform .18s var(--ease), background .2s ease; }
   .statbox:hover{ transform:translateY(-1px); }
   .statbox.big{ padding:11px 13px; } .statbox.big .sv{ font-size:23px; letter-spacing:-.4px; line-height:1.15; }
-  .btn:hover{ transform:translateY(-1px); box-shadow:0 3px 10px rgba(33,31,27,.08); }
+  .btn:hover{ transform:translateY(-1px); box-shadow:0 3px 10px rgba(var(--ink),.08); }
   .btn:active{ transform:scale(.96); box-shadow:none; }
   .pill{ transition: transform .18s var(--ease), border-color .2s ease; } .pill:hover{ transform:translateY(-1px); border-color:var(--gold); }
   input, select, textarea{ transition: border-color .18s ease, box-shadow .18s ease; }
@@ -388,21 +398,21 @@
   .msrow:nth-child(4){ animation-delay:.05s } .msrow:nth-child(5){ animation-delay:.1s } .msrow:nth-child(6){ animation-delay:.15s } .msrow:nth-child(7){ animation-delay:.2s }
   .hero-num, .metric{ transition: color .3s ease; }
   .ring-arc{ transition: stroke-dashoffset 1.25s var(--ease); }
-  tbody tr{ transition: background .15s ease; } tbody tr:hover{ background:rgba(33,31,27,.03); }
+  tbody tr{ transition: background .15s ease; } tbody tr:hover{ background:rgba(var(--ink),.03); }
 
   /* new model cards */
   .chip{ display:inline-block; font-family:var(--mono); font-size:9.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted);
     border:1px solid var(--rule); border-radius:999px; padding:3px 9px; white-space:nowrap; }
   .lg{ display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
   .tipbox{ background:var(--surface); border:1px solid var(--surface2); border-radius:10px; padding:8px 11px; font-size:12.5px; line-height:1.5;
-    box-shadow:0 8px 24px rgba(33,31,27,.12); }
+    box-shadow:0 8px 24px rgba(var(--ink),.12); }
   .oddsbar{ height:6px; border-radius:4px; background:var(--surface2); overflow:hidden; margin-top:7px; }
   .oddsbar > div{ height:100%; border-radius:4px; }
   .thinking{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; }
   .thinking-bars{ display:flex; align-items:flex-end; gap:5px; height:46px; }
   .thinking-bars span{ width:7px; border-radius:3px; background:var(--gold); animation: eq 1s ease-in-out infinite; }
   @keyframes eq{ 0%,100%{ height:18% ; opacity:.45 } 50%{ height:100%; opacity:1 } }
-  .seg{ display:inline-flex; background:rgba(33,31,27,.05); border:1px solid var(--rule); border-radius:10px; padding:2px; gap:2px; flex-wrap:wrap; }
+  .seg{ display:inline-flex; background:rgba(var(--ink),.05); border:1px solid var(--rule); border-radius:10px; padding:2px; gap:2px; flex-wrap:wrap; }
   .seg-btn{ border:none; background:none; font:inherit; font-size:12px; color:var(--muted); padding:5px 10px; border-radius:8px; cursor:pointer;
     transition: background .22s ease, color .22s ease, transform .12s ease; }
   .seg-btn.on{ background:var(--surface2); color:var(--text); font-weight:600; }
@@ -469,12 +479,12 @@
   .sub-kv .k{ padding-left:12px; display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .giftrow select, .giftrow input[type="month"], .form-grid input[type="month"], .form-grid select{ font:inherit; font-size:13px; }
   /* v64 · pages inside a tab, the big picture, phone fixes */
-  .subnav{ display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; padding:3px; background:rgba(33,31,27,.05); border:1px solid var(--rule); border-radius:12px; position:relative; }
+  .subnav{ display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; padding:3px; background:rgba(var(--ink),.05); border:1px solid var(--rule); border-radius:12px; position:relative; }
   .subnav::-webkit-scrollbar{ display:none; }
   .subnav button{ border:none; background:none; font:inherit; font-size:13px; font-weight:600; color:var(--muted); padding:7px 13px; border-radius:9px; cursor:pointer; white-space:nowrap;
     transition: background .22s ease, color .22s ease, transform .12s ease; }
   .subnav button:hover{ color:var(--text); } .subnav button:active{ transform:scale(.96); }
-  .subnav button.on{ background:var(--surface); color:var(--accent); box-shadow:0 1px 5px rgba(33,31,27,.12); }
+  .subnav button.on{ background:var(--surface); color:var(--accent); box-shadow:0 1px 5px rgba(var(--ink),.12); }
   .subnav button:focus-visible{ outline:2px solid var(--blue); outline-offset:-2px; }
   .subpage{ animation: secRise .42s var(--ease) both; }
   .lifesw{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
@@ -509,6 +519,83 @@
     .lifesw{ grid-template-columns:1fr; } .cat-row{ flex-wrap:wrap; } .cat-row input{ min-width:0; flex:1 1 120px; }
     .card select{ max-width:100%; }
     .kv{ gap:10px; } .kv .v{ text-align:right; }
+  }
+  /* ================= v66 · the sky, live sliders, evening, phone bar ================= */
+  html[data-theme="night"]{ color-scheme:dark; --bg:#1C1C2A; --surface:#262637; --surface2:#3A3A50; --text:#EFE8DB; --muted:#BDB6AE; --dim:#948F96;
+    --blue:#B5A2DC; --green:#A9BE8E; --orange:#DD9D5C; --purple:#B9AC8C; --gold:#B9AC8C; --red:#F07F72; --yellow:#E3BC63; --ink:239,232,219; --rule:rgba(239,232,219,.15); --rule2:rgba(239,232,219,.09); --glow:rgba(231,169,131,.10); --accent:#E7A983; }
+  html[data-theme="night"][data-lens="charlotte"]{ --glow:rgba(221,165,102,.12); --accent:#DDA566; }
+  html[data-theme="night"][data-lens="ours"]{ --glow:rgba(169,190,142,.12); --accent:#A9BE8E; }
+  html[data-theme="night"] body{ background-image:none; }
+  html[data-theme="night"] .tipbox, html[data-theme="night"] .sheet, html[data-theme="night"] .modal{ box-shadow:0 14px 40px rgba(0,0,0,.45); }
+  html[data-theme="night"] .modal-back, html[data-theme="night"] .sheet-back{ background:rgba(8,8,16,.62); }
+  html[data-theme="night"] .badge-blue{ background:rgba(181,162,220,.18); }
+  html[data-theme="night"] a{ color:var(--blue); }
+  html.theming, html.theming *{ transition: background-color .5s ease, border-color .5s ease, color .4s ease !important; }
+
+  /* calmer labels: one voice instead of typewriter capitals */
+  .mono-lab, .panel-m, .chip, .dash-status{ font-family:inherit; letter-spacing:0; text-transform:none; font-size:11.5px; color:var(--muted); }
+  .chip{ font-size:11.5px; font-weight:600; } .panel-m{ font-size:12px; }
+  .panel-n{ font-family:'Fraunces',Georgia,serif; font-size:16.5px; letter-spacing:-.2px; text-transform:none; color:var(--text); font-weight:500; }
+  .card h3{ font-size:13.5px; letter-spacing:0; text-transform:none; color:var(--muted); }
+  th{ font-size:12px; letter-spacing:0; text-transform:none; color:var(--muted); }
+  .liquid-pill .lp-label{ text-transform:none; letter-spacing:0; } .donut-center .dc-lbl{ text-transform:none; letter-spacing:0; }
+  .room-mark::after{ font-family:inherit; letter-spacing:0; text-transform:none; font-size:11px; }
+  .dash-status{ background:none; border:none; padding:4px 2px; color:var(--dim); }
+  .panel{ border-radius:16px; padding:15px 17px; }
+  .panel .mono{ font-family:inherit; }
+
+  /* the sky */
+  .sky{ position:relative; border-radius:20px; overflow:hidden; color:#fff; user-select:none; -webkit-user-select:none; touch-action:pan-y; cursor:grab; background:#2B3358; }
+  .sky.dragging{ cursor:grabbing; } .sky-svg{ position:absolute; inset:0; display:block; }
+  .sky-top{ position:absolute; inset:0 0 auto 0; padding:22px 26px; display:flex; justify-content:space-between; gap:18px; pointer-events:none; text-shadow:0 1px 12px rgba(20,24,48,.35); }
+  .sky-hi{ font-family:'Fraunces',Georgia,serif; font-size:21px; font-weight:500; letter-spacing:-.3px; }
+  .sky-num{ font-family:'Fraunces',Georgia,serif; font-size:52px; font-weight:500; letter-spacing:-1.8px; line-height:1.08; font-variant-numeric:tabular-nums; }
+  .sky-sub{ font-size:13px; opacity:.95; font-variant-numeric:tabular-nums; margin-top:3px; } .sky-sub i{ display:inline-block; width:8px; height:8px; border-radius:50%; margin:0 5px 0 9px; } .sky-sub span{ white-space:nowrap; } .sky-sub span:first-child i{ margin-left:0; }
+  .sky-side{ text-align:right; } .sky-fi{ font-family:'Fraunces',Georgia,serif; font-size:19px; font-weight:500; letter-spacing:-.2px; }
+  .sky-svg text{ fill:#fff; font-size:11.5px; font-weight:600; paint-order:stroke; stroke:rgba(30,32,56,.45); stroke-width:3px; stroke-linejoin:round; } .sky-svg .sky-age{ font-weight:500; stroke:none; opacity:.9; }
+  .sky-ctl{ position:absolute; right:22px; top:92px; display:flex; gap:8px; align-items:center; }
+  .sky-ctl button{ font:inherit; font-size:13px; font-weight:600; color:#2B3358; background:rgba(255,255,255,.92); border:none; border-radius:999px; padding:8px 15px; cursor:pointer; transition: transform .15s var(--ease), background .2s ease; }
+  .sky-ctl button:hover{ background:#fff; transform:translateY(-1px); } .sky-ctl button:active{ transform:scale(.96); } .sky-ctl button:focus-visible, .sky-key:focus-visible{ outline:3px solid #fff; outline-offset:2px; }
+  .sky-hint{ font-size:12.5px; order:-1; text-shadow:0 1px 8px rgba(20,24,48,.4); }
+  .sky-key{ position:absolute; width:52px; height:52px; border-radius:50%; }
+  .sky-ev{ pointer-events:none; }
+  @keyframes hillsUp{ from{ transform:translateY(190px) } to{ transform:none } } .hills{ animation: hillsUp 1.3s var(--ease) both; }
+  @keyframes sunUp{ from{ transform:translateY(90px); opacity:0 } to{ transform:none; opacity:1 } } .sun-rise{ animation: sunUp 1.7s var(--ease) both .25s; }
+  .sky-ev, .sky-age{ animation: fadein .7s ease both 1.2s; } .sun-ring{ transition: stroke-width .2s ease; }
+
+  /* what if */
+  .try-head{ display:flex; justify-content:space-between; gap:18px; align-items:flex-start; flex-wrap:wrap; } .try-out{ text-align:right; }
+  .try-age{ font-family:'Fraunces',Georgia,serif; font-size:38px; font-weight:500; letter-spacing:-1px; line-height:1.05; font-variant-numeric:tabular-nums; }
+  .try-grid{ display:grid; grid-template-columns:minmax(240px, 340px) minmax(0,1fr); gap:26px; margin-top:16px; align-items:center; }
+  .try-sl{ display:flex; flex-direction:column; gap:15px; } .try-s{ display:block; } .try-l{ display:flex; justify-content:space-between; gap:10px; font-size:14px; } .try-was{ font-size:12px; color:var(--dim); }
+  .try input[type=range], .sheet input[type=range]{ -webkit-appearance:none; appearance:none; height:26px; background:none; cursor:pointer; width:100%; display:block; }
+  .try input[type=range]::-webkit-slider-runnable-track{ height:6px; border-radius:6px; background:linear-gradient(90deg, var(--accent) var(--p), var(--surface2) var(--p)); }
+  .try input[type=range]::-moz-range-track{ height:6px; border-radius:6px; background:linear-gradient(90deg, var(--accent) var(--p), var(--surface2) var(--p)); }
+  .try input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:22px; height:22px; margin-top:-8px; border-radius:50%; background:var(--accent); border:3px solid var(--surface); box-shadow:0 1px 5px rgba(0,0,0,.28); transition: transform .15s var(--ease); }
+  .try input[type=range]::-moz-range-thumb{ width:17px; height:17px; border-radius:50%; background:var(--accent); border:3px solid var(--surface); }
+  .try input[type=range]:active::-webkit-slider-thumb{ transform:scale(1.2); }
+
+  .head-end{ display:flex; align-items:center; gap:9px; }
+  .theme-btn{ width:38px; height:38px; border-radius:50%; border:1px solid var(--rule); background:var(--surface); color:var(--yellow); cursor:pointer; display:grid; place-items:center; flex-shrink:0; transition: transform .2s var(--ease); }
+  .theme-btn:hover{ transform:rotate(-14deg); } .theme-btn:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; }
+  .moon-bite{ transition: transform .5s var(--spring); } .theme-btn.night .moon-bite{ transform:translate(-9px, 5px); }
+
+  .phonebar, .sheet-back{ display:none; }
+  @media (max-width:640px){
+    .tabs{ display:none; } .app{ padding-bottom:104px; } main{ padding-top:10px; }
+    .phonebar{ display:grid; grid-template-columns:repeat(5,1fr); position:fixed; left:0; right:0; bottom:0; z-index:40; background:var(--surface); border-top:1px solid var(--rule); padding:6px 6px calc(6px + env(safe-area-inset-bottom)); }
+    .phonebar button{ border:none; background:none; font:inherit; font-size:11px; font-weight:600; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:2px; padding:5px 0; border-radius:12px; cursor:pointer; transition: color .2s ease, transform .12s ease; min-height:48px; }
+    .phonebar button:active{ transform:scale(.93); } .phonebar button.on{ color:var(--accent); } .phonebar button.on svg{ transform:translateY(-1px); } .phonebar svg{ transition: transform .25s var(--spring); }
+    .sheet-back{ display:block; position:fixed; inset:0; z-index:39; background:rgba(33,31,27,.38); animation: fadein .18s ease both; }
+    .sheet{ position:absolute; left:10px; right:10px; bottom:calc(74px + env(safe-area-inset-bottom)); background:var(--surface); border-radius:18px; padding:8px; animation: sheetUp .3s var(--ease) both; }
+    @keyframes sheetUp{ from{ transform:translateY(28px); opacity:0 } to{ transform:none; opacity:1 } }
+    .sheet button{ display:block; width:100%; text-align:left; border:none; background:none; font:inherit; font-size:16px; font-weight:600; color:var(--text); padding:13px 14px; border-radius:12px; cursor:pointer; } .sheet button.on, .sheet button:active{ background:rgba(var(--ink),.07); color:var(--accent); }
+    .toast{ bottom:calc(86px + env(safe-area-inset-bottom)); }
+    .sky{ border-radius:18px; } .sky-top{ flex-direction:column; gap:8px; padding:17px 18px; } .sky-num{ font-size:41px; } .sky-hi{ font-size:18px; } .sky-side{ text-align:left; } .sky-fi{ font-size:16px; }
+    .sky-ctl{ right:auto; left:18px; top:184px; }
+    .b-nudges{ order:-1; } .sky-ctl button{ padding:9px 15px; } .sky-hint{ order:1; }
+    .try-grid{ grid-template-columns:1fr; gap:14px; } .try-out{ text-align:left; } .try-age{ font-size:34px; }
+    .theme-btn{ width:36px; height:36px; } .brand .tag{ display:none; }
   }
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation:none !important; transition:none !important; }
@@ -604,10 +691,10 @@ function CountUp({ value, format, dur }){
 const uid = () => Math.random().toString(36).slice(2,10);
 
 const ASSET_CATS = [
-  { id:'stocks',   name:'Stocks',   icon:'📈', color:'#4A211C' },
-  { id:'crypto',   name:'Crypto',   icon:'🪙', color:'#9A6A34' },
-  { id:'property', name:'Property', icon:'🏠', color:'#988C6C' },
-  { id:'savings',  name:'Savings',  icon:'🏦', color:'#5E6B3B' },
+  { id:'stocks',   name:'Stocks',   icon:'📈', color:'var(--blue)' },
+  { id:'crypto',   name:'Crypto',   icon:'🪙', color:'var(--orange)' },
+  { id:'property', name:'Property', icon:'🏠', color:'var(--gold)' },
+  { id:'savings',  name:'Savings',  icon:'🏦', color:'var(--green)' },
 ];
 const catById = id => ASSET_CATS.find(c => c.id === id) || ASSET_CATS[0];
 
@@ -2365,6 +2452,7 @@ function PeopleFireView({ data, setData, lens, setTab, sub, setSub }){
       {sub === 'start' && <CharlotteStart data={data} setData={setData} setTab={setTab}/>}
       {sub === 'flat' && (chSaleV && chSaleV.flat ? <CharlotteFlatSale data={data} setData={setData} s={chSaleV} fiAgeWith={fiAgeWith}/> : <div className="card"><div className="sub">No flat under Charlotte’s name in Net Worth.</div></div>)}
       {sub === 'over' && <React.Fragment>
+      {hasSpend && <TryCard plan={plan} data={data} setData={setData} lens="charlotte"/>}
       <div className="card">
         <h2>{lens === 'ours' ? 'Financial independence · Ours' : (OWNERS[lens] || 'Charlotte') + ' — financial independence'}</h2>
         <div className="sub mb">Her investable pot against a clean FI number. Her own spend carried by investments alone at a {fp.swr}% withdrawal rate, with the tax on the pot paid out of that same withdrawal. The number leans on nothing, no pensions and no rent. The FI age does count her Embla and state pensions, the same way as in Sven’s view.</div>
@@ -2396,7 +2484,7 @@ function PeopleFireView({ data, setData, lens, setTab, sub, setSub }){
         </div>
         <div style={{position:'relative', height:14, background:'var(--bg)', borderRadius:8, marginTop:14}}>
           <div className="growbar shine" style={{position:'absolute', left:0, top:0, height:'100%', width:Math.min(100,Math.max(0,pctToFI))+'%',
-            background:'linear-gradient(90deg,#4A211C,#5E6B3B)', borderRadius:8, transition:'width .4s'}}/>
+            background:'linear-gradient(90deg,var(--blue),var(--green))', borderRadius:8, transition:'width .4s'}}/>
         </div>
         <div className="spread" style={{marginTop:6}}>
           <span className="small dim">€0</span>
@@ -2859,6 +2947,7 @@ function HouseholdFireView({ data, setData, setTab, sub, setSub }){
   return (
     <div className="stack">
 {sub === 'over' && <React.Fragment>
+      <TryCard plan={plan} data={data} setData={setData} lens="ours"/>
       <div className="card hero-card">
         <div className="spread" style={{flexWrap:'wrap', gap:8}}>
           <h2 style={{margin:0}}>Financial independence · Ours</h2>
@@ -2890,12 +2979,12 @@ function HouseholdFireView({ data, setData, setTab, sub, setSub }){
           <div className="num muted">{fmt0(plan.pot)} / {fmt0(fiNumber)}</div>
         </div>
         <div className="track">
-          <div className="growbar shine" style={{position:'absolute', left:0, top:0, height:'100%', width: Math.min(100, Math.max(0, pctToFI)) + '%', background:'linear-gradient(90deg,#4A211C,#5E6B3B)', borderRadius:8}}/>
-          <div style={{position:'absolute', left: coastPct + '%', top:-5, height:24, width:2, background:'#B98A2E'}} title="Coast point"></div>
+          <div className="growbar shine" style={{position:'absolute', left:0, top:0, height:'100%', width: Math.min(100, Math.max(0, pctToFI)) + '%', background:'linear-gradient(90deg,var(--blue),var(--green))', borderRadius:8}}/>
+          <div style={{position:'absolute', left: coastPct + '%', top:-5, height:24, width:2, background:'var(--yellow)'}} title="Coast point"></div>
         </div>
         <div className="spread" style={{marginTop:6}}>
           <span className="small dim">€0</span>
-          <span className="small" style={{color:'#B98A2E'}}>Coast · {fmt0(coastToday)}</span>
+          <span className="small" style={{color:'var(--yellow)'}}>Coast · {fmt0(coastToday)}</span>
           <span className="small dim">{fmt0(fiNumber)}</span>
         </div>
         <Milestones liquid={plan.pot} target={fiNumber} coast={coastToday}/>
@@ -3186,6 +3275,7 @@ function SvenFireView({ data, setData, setTab, sub, setSub }){
   return (
     <div className="stack">
 {sub === 'over' && <React.Fragment>
+      <TryCard plan={plan} data={data} setData={setData} lens="sven"/>
       <div className="card">
         <h2>Progress to financial independence</h2>
         <div className="spread" style={{alignItems:'flex-end', flexWrap:'wrap', gap:8}}>
@@ -3197,12 +3287,12 @@ function SvenFireView({ data, setData, setTab, sub, setSub }){
         </div>
         <div style={{position:'relative', height:14, background:'var(--bg)', borderRadius:8, marginTop:14}}>
           <div className="growbar shine" style={{position:'absolute', left:0, top:0, height:'100%', width:Math.min(100,Math.max(0,pctToFI))+'%',
-            background:'linear-gradient(90deg,#4A211C,#5E6B3B)', borderRadius:8, transition:'width .4s'}}/>
-          <div style={{position:'absolute', left:coastPct+'%', top:-5, height:24, width:2, background:'#B98A2E'}} title={'Coast point: enough to reach your target at ' + fp.targetAge + ' on growth alone'}></div>
+            background:'linear-gradient(90deg,var(--blue),var(--green))', borderRadius:8, transition:'width .4s'}}/>
+          <div style={{position:'absolute', left:coastPct+'%', top:-5, height:24, width:2, background:'var(--yellow)'}} title={'Coast point: enough to reach your target at ' + fp.targetAge + ' on growth alone'}></div>
         </div>
         <div className="spread" style={{marginTop:6}}>
           <span className="small dim">€0</span>
-          <span className="small" style={{color:'#B98A2E'}}>Coast FI · {fmt0(coastNumberToday)}</span>
+          <span className="small" style={{color:'var(--yellow)'}}>Coast FI · {fmt0(coastNumberToday)}</span>
           <span className="small dim">{fmt0(fiNumber)}</span>
         </div>
         <Milestones liquid={liquid} target={fiNumber} coast={coastNumberToday}/>
@@ -3340,18 +3430,18 @@ function SvenFireView({ data, setData, setTab, sub, setSub }){
         <div style={{width:'100%', height:300}}>
           <ResponsiveContainer>
             <AreaChart data={chartRows} margin={{top:8, right:8, left:8, bottom:0}}>
-              <CartesianGrid stroke="#D9CFBD" strokeDasharray="3 3"/>
-              <XAxis dataKey="year" tick={{fill:'#5C574C', fontSize:12}}/>
-              <YAxis tick={{fill:'#5C574C', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
+              <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3"/>
+              <XAxis dataKey="year" tick={{fill:'var(--muted)', fontSize:12}}/>
+              <YAxis tick={{fill:'var(--muted)', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
               <Tooltip formatter={(v,n) => [fmt0(v), n]}/>
-              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="nominal" name="Nominal" stroke="#4A211C" fill="#4A211C" fillOpacity={0.25} strokeWidth={2}/>
-              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="real" name="Real (today's €)" stroke="#5E6B3B" fill="#5E6B3B" fillOpacity={0.18} strokeWidth={2}/>
-              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="fireTarget" name="Pot needed to stop (nominal)" stroke="#A2492B" fillOpacity={0} strokeWidth={1.5} strokeDasharray="5 4"/>
-              {base.coastYear && <ReferenceLine x={base.coastYear} stroke="#B98A2E" strokeDasharray="4 4"
-                 label={{value:'Coast FIRE', fill:'#B98A2E', fontSize:11, position:'insideTopLeft'}}/>}
+              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="nominal" name="Nominal" stroke="var(--blue)" fill="var(--blue)" fillOpacity={0.25} strokeWidth={2}/>
+              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="real" name="Real (today's €)" stroke="var(--green)" fill="var(--green)" fillOpacity={0.18} strokeWidth={2}/>
+              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="fireTarget" name="Pot needed to stop (nominal)" stroke="var(--red)" fillOpacity={0} strokeWidth={1.5} strokeDasharray="5 4"/>
+              {base.coastYear && <ReferenceLine x={base.coastYear} stroke="var(--yellow)" strokeDasharray="4 4"
+                 label={{value:'Coast FIRE', fill:'var(--yellow)', fontSize:11, position:'insideTopLeft'}}/>}
               {base.fireYear && base.fireYear <= base.targetYear &&
-                <ReferenceLine x={base.fireYear} stroke="#5E6B3B" strokeDasharray="4 4"
-                 label={{value:'FIRE', fill:'#5E6B3B', fontSize:11, position:'insideTopRight'}}/>}
+                <ReferenceLine x={base.fireYear} stroke="var(--green)" strokeDasharray="4 4"
+                 label={{value:'FIRE', fill:'var(--green)', fontSize:11, position:'insideTopRight'}}/>}
               <Legend wrapperStyle={{fontSize:12}}/>
             </AreaChart>
           </ResponsiveContainer>
@@ -3363,12 +3453,12 @@ function SvenFireView({ data, setData, setTab, sub, setSub }){
         <div style={{width:'100%', height:260}}>
           <ResponsiveContainer>
             <BarChart data={chartRows} margin={{top:8, right:8, left:8, bottom:0}}>
-              <CartesianGrid stroke="#D9CFBD" strokeDasharray="3 3"/>
-              <XAxis dataKey="year" tick={{fill:'#5C574C', fontSize:12}}/>
-              <YAxis tick={{fill:'#5C574C', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
+              <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3"/>
+              <XAxis dataKey="year" tick={{fill:'var(--muted)', fontSize:12}}/>
+              <YAxis tick={{fill:'var(--muted)', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
               <Tooltip formatter={(v,n) => [fmt0(v), n]}/>
-              <Bar animationDuration={850} animationEasing="ease-out" dataKey="contrib" name="Contributions" stackId="a" fill="#4A211C"/>
-              <Bar animationDuration={850} animationEasing="ease-out" dataKey="growth" name="Market growth" stackId="a" fill="#5E6B3B"/>
+              <Bar animationDuration={850} animationEasing="ease-out" dataKey="contrib" name="Contributions" stackId="a" fill="var(--blue)"/>
+              <Bar animationDuration={850} animationEasing="ease-out" dataKey="growth" name="Market growth" stackId="a" fill="var(--green)"/>
               <Legend wrapperStyle={{fontSize:12}}/>
             </BarChart>
           </ResponsiveContainer>
@@ -3434,9 +3524,9 @@ const prevMonthKey = mk => {
 };
 const budgetCats = data => [...(data.categories || [])].sort((a,b) => (a.order||0) - (b.order||0));
 const catOf = (data, id) => {
-  if (id === 'transfer') return { id:'transfer', name:'Overboeking (transfer)', icon:'🔁', color:'#8A8475', type:'transfer' };
+  if (id === 'transfer') return { id:'transfer', name:'Overboeking (transfer)', icon:'🔁', color:'var(--dim)', type:'transfer' };
   return (data.categories || []).find(c => c.id === id)
-      || { id, name:'Onbekend', icon:'❓', color:'#8A8475', type:'variable' };
+      || { id, name:'Onbekend', icon:'❓', color:'var(--dim)', type:'variable' };
 };
 const monthlyEq = c =>
   c.frequency === 'quarterly' ? c.amount / 3 :
@@ -3839,9 +3929,9 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
                 <div style={{width:'100%', height:200}}>
                   <ResponsiveContainer>
                     <BarChart data={catTotals} margin={{top:8, right:8, left:8, bottom:0}}>
-                      <CartesianGrid stroke="#D9CFBD" strokeDasharray="3 3"/>
-                      <XAxis dataKey="name" tick={{fill:'#5C574C', fontSize:11}}/>
-                      <YAxis tick={{fill:'#5C574C', fontSize:12}} tickFormatter={v => '€' + v} width={50}/>
+                      <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3"/>
+                      <XAxis dataKey="name" tick={{fill:'var(--muted)', fontSize:11}}/>
+                      <YAxis tick={{fill:'var(--muted)', fontSize:12}} tickFormatter={v => '€' + v} width={50}/>
                       <Tooltip formatter={v => fmt(v)}/>
                       <Bar animationDuration={850} animationEasing="ease-out" dataKey="value" name="This month" radius={[5,5,0,0]}>
                         {catTotals.map((c,i) => <Cell key={i} fill={c.fill}/>)}
@@ -4582,7 +4672,7 @@ function PortfolioGrowthCard({ data, setData }){
               <YAxis tickFormatter={v => '€' + Math.round(v/1000) + 'k'} tick={{fontSize:11, fill:'var(--muted)'}} width={46}/>
               <Tooltip formatter={v => fmt0(v)} labelFormatter={ts => ISO(new Date(ts))}/>
               <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="value" name="Total value" stroke="var(--green)" strokeWidth={2} fill="url(#pfg)" dot={SigDot}/>
-              <Area animationDuration={850} animationEasing="ease-out" type="stepAfter" dataKey="invested" name="Money in" stroke="#4A211C" strokeWidth={1.6} strokeDasharray="5 3" fillOpacity={0}/>
+              <Area animationDuration={850} animationEasing="ease-out" type="stepAfter" dataKey="invested" name="Money in" stroke="var(--blue)" strokeWidth={1.6} strokeDasharray="5 3" fillOpacity={0}/>
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -4877,7 +4967,7 @@ function PortfolioTab({ data, setData, lens = 'sven' }){
           )}
           {cryptoPct > 10 && (
             <div className="small">
-              <span className="badge" style={{background:'rgba(33,31,27,.10)', color:'var(--muted)'}}>Note</span>{' '}
+              <span className="badge" style={{background:'rgba(var(--ink),.10)', color:'var(--muted)'}}>Note</span>{' '}
               <span className="muted">Crypto allocation: {pct1(cryptoPct)} of investment portfolio.</span>
             </div>
           )}
@@ -5650,7 +5740,7 @@ function FivePlanCard({ data, setData, lens }){
           <div key={y.y} className="fp-year" style={{animationDelay: (k * 0.06) + 's'}}>
             <div className="fp-yhead">
               <div className="fp-y">{y.y}</div>
-              <div className="mono-lab"><span style={{color:'#B4574A'}}>C {ageOf(y.y, 'charlotte')}</span> · <span style={{color:'#3B6AA0'}}>S {ageOf(y.y, 'sven')}</span></div>
+              <div className="mono-lab"><span style={{color:'var(--orange)'}}>C {ageOf(y.y, 'charlotte')}</span> · <span style={{color:'var(--blue)'}}>S {ageOf(y.y, 'sven')}</span></div>
             </div>
             <div className="fp-items">
               {y.items.length === 0 && <div className="small dim">Nothing that costs money</div>}
@@ -6338,13 +6428,13 @@ function PropertyTab({ data, setData, lens = 'sven', setTab }){
         <div style={{width:'100%', height:290}}>
           <ResponsiveContainer>
             <AreaChart data={chartRows} margin={{top:8, right:8, left:8, bottom:0}}>
-              <CartesianGrid stroke="#D9CFBD" strokeDasharray="3 3"/>
-              <XAxis dataKey="year" tick={{fill:'#5C574C', fontSize:12}}/>
-              <YAxis tick={{fill:'#5C574C', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={58} domain={[0, 'auto']}/>
+              <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3"/>
+              <XAxis dataKey="year" tick={{fill:'var(--muted)', fontSize:12}}/>
+              <YAxis tick={{fill:'var(--muted)', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={58} domain={[0, 'auto']}/>
               <Tooltip formatter={(v,n) => [fmt0(v), n]}/>
-              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="value" name="Property value" stroke="#988C6C" fill="#988C6C" fillOpacity={0.15} strokeWidth={2}/>
-              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="mortgage" name="Mortgage balance" stroke="#A2492B" fill="#A2492B" fillOpacity={0.18} strokeWidth={2}/>
-              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="equity" name="Equity" stroke="#5E6B3B" fillOpacity={0} strokeWidth={2} strokeDasharray="5 3"/>
+              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="value" name="Property value" stroke="var(--gold)" fill="var(--gold)" fillOpacity={0.15} strokeWidth={2}/>
+              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="mortgage" name="Mortgage balance" stroke="var(--red)" fill="var(--red)" fillOpacity={0.18} strokeWidth={2}/>
+              <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="equity" name="Equity" stroke="var(--green)" fillOpacity={0} strokeWidth={2} strokeDasharray="5 3"/>
               <Legend wrapperStyle={{fontSize:12}}/>
             </AreaChart>
           </ResponsiveContainer>
@@ -6568,12 +6658,12 @@ function renderHistory({ snaps, rows, deltas, refExpected, takeSnapshot, delSnap
             <div style={{width:'100%', height:280}}>
               <ResponsiveContainer>
                 <AreaChart data={rows} margin={{top:8, right:8, left:8, bottom:0}}>
-                  <CartesianGrid stroke="#D9CFBD" strokeDasharray="3 3"/>
-                  <XAxis dataKey="month" tick={{fill:'#5C574C', fontSize:11}}/>
-                  <YAxis tick={{fill:'#5C574C', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
+                  <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3"/>
+                  <XAxis dataKey="month" tick={{fill:'var(--muted)', fontSize:11}}/>
+                  <YAxis tick={{fill:'var(--muted)', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
                   <Tooltip formatter={(v,n) => [fmt0(v), n]}/>
-                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="liquid" name="Actual liquid NW" stroke="#5E6B3B" fill="#5E6B3B" fillOpacity={0.22} strokeWidth={2}/>
-                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="expected" name="Expected (plan)" stroke="#5C574C" fillOpacity={0} strokeWidth={2} strokeDasharray="6 4"/>
+                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="liquid" name="Actual liquid NW" stroke="var(--green)" fill="var(--green)" fillOpacity={0.22} strokeWidth={2}/>
+                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="expected" name="Expected (plan)" stroke="var(--muted)" fillOpacity={0} strokeWidth={2} strokeDasharray="6 4"/>
                   <Legend wrapperStyle={{fontSize:12}}/>
                 </AreaChart>
               </ResponsiveContainer>
@@ -6586,13 +6676,13 @@ function renderHistory({ snaps, rows, deltas, refExpected, takeSnapshot, delSnap
             <div style={{width:'100%', height:280}}>
               <ResponsiveContainer>
                 <AreaChart data={rows} margin={{top:8, right:8, left:8, bottom:0}}>
-                  <CartesianGrid stroke="#D9CFBD" strokeDasharray="3 3"/>
-                  <XAxis dataKey="month" tick={{fill:'#5C574C', fontSize:11}}/>
-                  <YAxis tick={{fill:'#5C574C', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
+                  <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3"/>
+                  <XAxis dataKey="month" tick={{fill:'var(--muted)', fontSize:11}}/>
+                  <YAxis tick={{fill:'var(--muted)', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
                   <Tooltip formatter={(v,n) => [fmt0(v), n]}/>
-                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="invested" name="Invested (stocks + crypto)" stackId="1" stroke="#5E6B3B" fill="#5E6B3B" fillOpacity={0.45}/>
-                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="savings" name="Cash savings" stackId="1" stroke="#988C6C" fill="#988C6C" fillOpacity={0.45}/>
-                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="prop" name="Property equity" stackId="1" stroke="#4A211C" fill="#4A211C" fillOpacity={0.4}/>
+                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="invested" name="Invested (stocks + crypto)" stackId="1" stroke="var(--green)" fill="var(--green)" fillOpacity={0.45}/>
+                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="savings" name="Cash savings" stackId="1" stroke="var(--gold)" fill="var(--gold)" fillOpacity={0.45}/>
+                  <Area animationDuration={850} animationEasing="ease-out" type="monotone" dataKey="prop" name="Property equity" stackId="1" stroke="var(--blue)" fill="var(--blue)" fillOpacity={0.4}/>
                   <Legend wrapperStyle={{fontSize:12}}/>
                 </AreaChart>
               </ResponsiveContainer>
@@ -6604,15 +6694,15 @@ function renderHistory({ snaps, rows, deltas, refExpected, takeSnapshot, delSnap
             <div style={{width:'100%', height:240}}>
               <ResponsiveContainer>
                 <BarChart data={deltas} margin={{top:8, right:8, left:8, bottom:0}}>
-                  <CartesianGrid stroke="#D9CFBD" strokeDasharray="3 3"/>
-                  <XAxis dataKey="month" tick={{fill:'#5C574C', fontSize:11}}/>
-                  <YAxis tick={{fill:'#5C574C', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
+                  <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3"/>
+                  <XAxis dataKey="month" tick={{fill:'var(--muted)', fontSize:11}}/>
+                  <YAxis tick={{fill:'var(--muted)', fontSize:12}} tickFormatter={v => '€' + Math.round(v/1000) + 'k'} width={55}/>
                   <Tooltip formatter={v => fmt0(v)}/>
-                  <ReferenceLine y={refExpected} stroke="#B98A2E" strokeDasharray="4 4"
-                    label={{value:'expected', fill:'#B98A2E', fontSize:11, position:'insideTopRight'}}/>
-                  <ReferenceLine y={0} stroke="#8A8475"/>
+                  <ReferenceLine y={refExpected} stroke="var(--yellow)" strokeDasharray="4 4"
+                    label={{value:'expected', fill:'var(--yellow)', fontSize:11, position:'insideTopRight'}}/>
+                  <ReferenceLine y={0} stroke="var(--dim)"/>
                   <Bar animationDuration={850} animationEasing="ease-out" dataKey="delta" name="Δ liquid NW" radius={[4,4,0,0]}>
-                    {deltas.map((d,i) => <Cell key={i} fill={d.delta >= 0 ? '#5E6B3B' : '#A2492B'}/>)}
+                    {deltas.map((d,i) => <Cell key={i} fill={d.delta >= 0 ? 'var(--green)' : 'var(--red)'}/>)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -7916,9 +8006,9 @@ function SpendingInsights({ data, lens = 'sven' }){
             <div style={{width:'100%', height:260}}>
               <ResponsiveContainer>
                 <BarChart data={rows} margin={{top:8, right:8, left:8, bottom:0}}>
-                  <CartesianGrid stroke="#D9CFBD" strokeDasharray="3 3"/>
-                  <XAxis dataKey="month" tick={{fill:'#5C574C', fontSize:11}}/>
-                  <YAxis tick={{fill:'#5C574C', fontSize:12}} tickFormatter={v => '€' + Math.round(v)} width={55}/>
+                  <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3"/>
+                  <XAxis dataKey="month" tick={{fill:'var(--muted)', fontSize:11}}/>
+                  <YAxis tick={{fill:'var(--muted)', fontSize:12}} tickFormatter={v => '€' + Math.round(v)} width={55}/>
                   <Tooltip formatter={v => fmt(v)}/>
                   {cats.map(c => <Bar key={c.id} dataKey={c.id} name={c.name} stackId="s" fill={c.color}/>)}
                   <Legend wrapperStyle={{fontSize:11}}/>
@@ -8114,7 +8204,7 @@ function GoalsTab({ data, setData, lens = 'sven', setSub }){
             </div> : null; })()}
             <div style={{position:'relative', height:12, background:'var(--bg)', borderRadius:8, marginTop:12}}>
               <div className="growbar" style={{position:'absolute', left:0, top:0, height:'100%', width:c.pct + '%',
-                background: c.reached ? 'var(--green)' : 'linear-gradient(90deg,#4A211C,#5E6B3B)', borderRadius:8, transition:'width .4s'}}></div>
+                background: c.reached ? 'var(--green)' : 'linear-gradient(90deg,var(--blue),var(--green))', borderRadius:8, transition:'width .4s'}}></div>
             </div>
             <div className="spread" style={{marginTop:6}}>
               <span className="small num green">{fmt0(g.saved || 0)} saved</span>
@@ -8334,7 +8424,7 @@ function CloudSyncPanel({ sync }){
         <React.Fragment>
           <div className="sub mb">Paste your Firebase <b>firebaseConfig</b> block (Firebase console → Project settings → Your apps). It stays on this device and is never part of your synced data.</div>
           <textarea value={txt} onChange={e => setTxt(e.target.value)} placeholder="Paste the firebaseConfig block here…"
-            style={{width:'100%', minHeight:120, background:'#F3EDE2', color:'#211F1B', border:'1px solid #D9CFBD', borderRadius:8, padding:10, fontFamily:'monospace', fontSize:12}}/>
+            style={{width:'100%', minHeight:120, background:'var(--bg)', color:'var(--text)', border:'1px solid var(--rule)', borderRadius:8, padding:10, fontFamily:'monospace', fontSize:12}}/>
           <div className="row mt"><button className="btn btn-blue" onClick={() => { if (s.saveConfig(txt)) setTxt(''); }}>Save config</button></div>
           {s.error && <div className="sub red mt">{s.error}</div>}
         </React.Fragment>}
@@ -8393,7 +8483,7 @@ function Panel({ n, title, meta, to, setTab, cls, children }){
       onClick={clickable ? (() => setTab(to)) : undefined} onKeyDown={clickable ? key : undefined}
       title={clickable ? ('Open ' + title) : undefined}>
       <div className="panel-h">
-        <span className="panel-n">{n} <span className="pslash">//</span> {title}</span>
+        <span className="panel-n">{title}</span>
         <span className="panel-m">{meta || ''}{clickable ? ' →' : ''}</span>
       </div>
       {children}
@@ -8464,8 +8554,7 @@ function ImpulseBuy({ data, lens }){
   return (
     <div className="panel b-impulse">
       <div className="panel-h">
-        <span className="panel-n">08 <span className="pslash">//</span> Impulse check</span>
-        <span className="panel-m">no judgement</span>
+        <span className="panel-n">Impulse check</span>
       </div>
       <div className="row" style={{gap:10, flexWrap:'wrap', alignItems:'center'}}>
         <span className="small dim">I want to spend</span>
@@ -8508,6 +8597,238 @@ function ImpulseBuy({ data, lens }){
       </div>
       <div className="sub mt">{verdict}</div>
     </div>
+  );
+}
+
+/* ============================ v66 · the day of your life ============================
+   Your whole projection as a landscape. The hills are what you own, the sun is the moment you look at. It rises
+   today, stands highest on the day work becomes optional, and sets at 95. Drag it, or let it play. */
+const SKY = [
+  [0.06, [43,51,88],  [140,95,122], [242,169,123]],
+  [0.28, [44,80,124], [104,142,170], [245,213,166]],
+  [0.50, [36,88,127], [78,139,172], [214,228,214]],
+  [0.74, [48,80,118], [128,138,152], [240,200,142]],
+  [0.94, [42,38,72],  [122,68,104], [224,123,82]] ];
+function skyAt(u){
+  let a = SKY[0], b = SKY[SKY.length - 1];
+  for (let i = 0; i < SKY.length - 1; i++) if (u >= SKY[i][0] && u <= SKY[i + 1][0]){ a = SKY[i]; b = SKY[i + 1]; break; }
+  const w = b[0] === a[0] ? 0 : Math.min(1, Math.max(0, (u - a[0]) / (b[0] - a[0])));
+  return [1, 2, 3].map(k => 'rgb(' + a[k].map((c, i) => Math.round(c + (b[k][i] - c) * w)).join(',') + ')');
+}
+function SkyHero({ data, lens, greet, name, dateLine, netWorth, snapDelta, setTab }){
+  const box = useRef(null), raf = useRef(0);
+  const [w, setW] = useState(0), [t, setT] = useState(0), [playing, setPlaying] = useState(false), [drag, setDrag] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    const read = () => setW(el.clientWidth); read();
+    if (!('ResizeObserver' in window)) return;
+    const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  const sw = { ...LIFE_DEF, ...(data.lifeSwitches || {}) };
+  const key = JSON.stringify([data.fireParams, data.assets, data.liabilities, data.property, data.gifts, data.giftSettings, data.mortgageCalc, data.fivePlan, data.income, data.household, data.fx, sw, lens]);
+  const M = useDeferred(() => {
+    const L = lifePlan(data, lens, sw), s = simulate(L.plan.pot, L.fp, L.g, L.infl), target = Number(L.plan.fp.targetAge) || 55;
+    const life = lifeRows(data, lens, L, s, s.fireAgeX !== null ? s.fireAgeX : target), sale = chSale(data), now = decNow(), ev = [];
+    if (lens !== 'sven' && sale.active) ev.push([sale.saleYear + (sale.saleMonth - 0.5) / 12 - now, 'Flat sold']);
+    if (sw.house && L.five.house) ev.push([L.five.m.year + (L.five.m.month - 0.5) / 12 - now, 'Our house']);
+    ev.push([life.stopAge - s.ax, s.fireAgeX !== null ? 'Work is optional' : 'Goal ' + target]);
+    const fp0 = life.led.streams.length ? Math.min.apply(null, life.led.streams.map(x => x.startAge)) : null;
+    if (fp0 !== null) ev.push([fp0 - s.ax, 'Pensions start']);
+    return { rows: life.rows, sim: s, k: Math.max(1, life.stopAge - s.ax), fi: s.fireAgeX, ax: s.ax, ev: ev.filter(e => e[0] > 0.2), T: life.rows.length - 1 };
+  }, key);
+  useEffect(() => { setT(0); setPlaying(false); }, [lens]);
+  const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    if (!playing || !M) return;
+    let t0 = null; const from = t >= M.T - 0.5 ? 0 : t, dur = (M.T - from) / M.T * 11000;
+    const step = ts => { if (t0 === null) t0 = ts; const p = Math.min(1, (ts - t0) / dur); setT(from + (M.T - from) * p);
+      if (p < 1) raf.current = requestAnimationFrame(step); else setPlaying(false); };
+    raf.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf.current);
+  }, [playing, M]);
+  const small = w < 640, H = small ? 488 : 440, pad = small ? 18 : 28, floor = H - (small ? 52 : 46), hillH = small ? 128 : 165, arcTop = small ? 262 : 166, horizon = floor - 22;
+  const X = v => pad + (M ? v / M.T : 0) * (w - 2 * pad);
+  const uOf = v => !M ? 0.06 : v <= M.k ? 0.06 + 0.44 * v / M.k : 0.5 + 0.44 * (v - M.k) / Math.max(1, M.T - M.k);
+  const Yarc = v => { const a = Math.sin(Math.PI * uOf(v)), lo = Math.sin(Math.PI * 0.06); return horizon - (horizon - arcTop) * (a - lo) / (1 - lo); };
+  const paths = React.useMemo(() => {
+    if (!M || !w) return null;
+    const max = Math.max.apply(null, M.rows.map(r => r.total).concat([1])), Y = v => floor - v / max * hillH;
+    /* monotone curve: smooth, and never higher or lower than the numbers it joins */
+    const smooth = P => {
+      const n = P.length, d = [], m = [], q = x => x.toFixed(1);
+      for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1]) / Math.max(0.01, P[i + 1][0] - P[i][0]));
+      for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
+      return 'M' + q(P[0][0]) + ' ' + q(P[0][1]) + P.slice(1).map((p, i) => { const a = P[i], h = (p[0] - a[0]) / 3;
+        return 'C' + q(a[0] + h) + ' ' + q(a[1] + m[i] * h) + ' ' + q(p[0] - h) + ' ' + q(p[1] - m[i + 1] * h) + ' ' + q(p[0]) + ' ' + q(p[1]); }).join('');
+    };
+    const mk = f => smooth([[0, Y(f(M.rows[0]))]].concat(M.rows.map(r => [X(r.t), Y(f(r))])).concat([[w, Y(f(M.rows[M.rows.length - 1]))]])) + 'L' + w + ' ' + H + 'L0 ' + H + 'Z';
+    const arc = []; for (let v = 0; v <= M.T; v += M.T / 80) arc.push(X(v).toFixed(1) + ' ' + Yarc(v).toFixed(1));
+    return { all: mk(r => r.total), cash: mk(r => r.home + r.cash), home: mk(r => r.home), arc: 'M' + arc.join('L'), Y };
+  }, [M, w]);
+  const at = v => { const i = Math.min(M.rows.length - 2, Math.floor(v)), a = M.rows[i], b = M.rows[i + 1], f = v - i, g = k => a[k] + (b[k] - a[k]) * f;
+    return { total: g('total'), inv: g('inv'), cash: g('cash'), home: g('home') }; };
+  const cur = M ? at(Math.min(M.T, t)) : null, today = t < 0.15, u = uOf(t), sky = skyAt(u);
+  const pick = e => { if (!M) return; const r = box.current.getBoundingClientRect(); setT(Math.min(M.T, Math.max(0, (e.clientX - r.left - pad) / (r.width - 2 * pad) * M.T))); };
+  const down = e => { if (e.target.closest && e.target.closest('button')) return; setPlaying(false); setDrag(true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch(x){} pick(e); };
+  const keyd = e => { const d = { ArrowRight:1, ArrowUp:1, ArrowLeft:-1, ArrowDown:-1, PageUp:5, PageDown:-5 }[e.key];
+    if (d){ e.preventDefault(); setPlaying(false); setT(v => Math.min(M.T, Math.max(0, Math.round(v) + d))); } else if (e.key === 'Home'){ e.preventDefault(); setT(0); } else if (e.key === 'End'){ e.preventDefault(); setT(M.T); } };
+  const age = M ? M.ax + t : 0, yr = Math.floor(decNow() + t + 1e-9);
+  let share = null;
+  if (M && t < M.k){ const i = Math.min(M.sim.rows.length - 1, Math.round(t)), r = M.sim.rows[i]; share = r && r.needReal > 0 ? Math.min(100, r.real / r.needReal * 100) : null; }
+  const lev = []; const evs = M ? M.ev.map(e => ({ t: e[0], n: e[1], x: X(e[0]) })).sort((a, b) => a.x - b.x) : [];
+  evs.forEach(e => { const tw = e.n.length * 6.2; let l = 0; while (lev[l] !== undefined && e.x - tw / 2 < lev[l]) l++; lev[l] = e.x + tw / 2 + 8; e.l = Math.min(1, l); });
+  return (
+    <div className={'sky' + (drag ? ' dragging' : '')} ref={box} style={{height: H}} onPointerDown={down} onPointerMove={e => { if (drag) pick(e); }} onPointerUp={() => setDrag(false)} onPointerCancel={() => setDrag(false)}>
+      {w > 0 && <svg width={w} height={H} aria-hidden="true" className="sky-svg">
+        <defs>
+          <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={sky[0]}/><stop offset=".58" stopColor={sky[1]}/><stop offset="1" stopColor={sky[2]}/></linearGradient>
+          <radialGradient id="sung"><stop offset="0" stopColor="#FFF3D2" stopOpacity=".9"/><stop offset=".35" stopColor="#FFD79A" stopOpacity=".38"/><stop offset="1" stopColor="#FFC98A" stopOpacity="0"/></radialGradient>
+        </defs>
+        <rect width={w} height={H} fill="url(#skyg)"/>
+        <g opacity={Math.max(0, 1 - Math.min(u, 1 - u) / 0.2) * 0.8} fill="#fff">
+          {[[.08,.09],[.21,.05],[.33,.17],[.47,.07],[.58,.2],[.69,.06],[.78,.24],[.9,.1],[.95,.3],[.14,.27]].filter(s => s[0] > (small ? 0.72 : 0.36)).map((s, i) => <circle key={i} cx={s[0] * w} cy={s[1] * H} r={i % 3 ? 0.9 : 1.4}/>)}
+        </g>
+        {paths && <g key={lens}>
+          <path d={paths.arc} fill="none" stroke="#fff" strokeOpacity=".38" strokeWidth="1.3" strokeDasharray="1 7" strokeLinecap="round"/>
+          <g className="sun-in" transform={'translate(' + X(t).toFixed(1) + ' ' + Yarc(t).toFixed(1) + ')'}><g className="sun-rise">
+            <circle r={small ? 74 : 104} fill="url(#sung)"/><circle r={small ? 17 : 21} fill="#FFF0CC"/><circle r={small ? 17 : 21} fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth={drag ? 5 : 0} className="sun-ring"/></g></g>
+          <g className="hills">
+            <path d={paths.all} fill="#6E8259"/><path d={paths.cash} fill="#C1A062"/><path d={paths.home} fill="#5B322D"/>
+          </g>
+          {!today && <line x1={X(t)} x2={X(t)} y1={Yarc(t) + (small ? 20 : 25)} y2={paths.Y(cur.total)} stroke="#fff" strokeOpacity=".55" strokeWidth="1.2"/>}
+          {!today && <circle cx={X(t)} cy={paths.Y(cur.total)} r="4.5" fill="#fff"/>}
+          {evs.map(e => { const y = paths.Y(at(Math.min(M.T, e.t)).total); return (
+            <g key={e.n} className="sky-ev" opacity={!today && Math.abs(e.x - X(t)) < 46 && Math.abs(Yarc(t) - y) < 100 ? 0 : 1}><line x1={e.x} x2={e.x} y1={y} y2={y - 13 - e.l * 15} stroke="#fff" strokeOpacity=".8"/><circle cx={e.x} cy={y} r="2.6" fill="#fff"/>
+              <text x={Math.min(w - 8 - e.n.length * 3.1, Math.max(8 + e.n.length * 3.1, e.x))} y={y - 18 - e.l * 15} textAnchor="middle">{e.n}</text></g>); })}
+          <text x={X(0)} y={H - 14} className="sky-age">{'today, ' + Math.floor(M.ax)}</text>
+          {[40, 50, 60, 70, 80, 90].filter(a => X(a - M.ax) > pad + 84).map(a => <text key={a} x={X(a - M.ax)} y={H - 14} className="sky-age" textAnchor="middle">{a}</text>)}
+        </g>}
+      </svg>}
+      <div className="sky-top">
+        <div className="sky-main">
+          <div className="sky-hi">{today ? greet + ', ' + name : 'Age ' + Math.floor(age + 1e-6) + ', in ' + yr}</div>
+          <div className="sky-num">{today || !cur ? <CountUp value={netWorth} format={fmt0}/> : fmt0(cur.total)}</div>
+          <div className="sky-sub">{today || !cur
+            ? <React.Fragment>net worth{snapDelta !== null && Math.abs(snapDelta) >= 1 ? ', ' + (snapDelta >= 0 ? 'up ' : 'down ') + fmt0(Math.abs(snapDelta)) + ' since the last snapshot' : ', ' + dateLine}</React.Fragment>
+            : [['#A9BE8E', cur.inv, 'invested'], ['#E3C688', cur.cash, 'cash'], ['#C98A7F', cur.home, 'home']].map(p => <span key={p[2]}><i style={{background: p[0]}}/>{small ? kEur(p[1]) : fmt0(p[1])} {p[2]}</span>)}</div>
+        </div>
+        <div className="sky-side">
+          {!M ? <div className="sky-sub">Drawing your years…</div> : <React.Fragment>
+            <div className="sky-fi">{t >= M.k && !today ? (M.fi !== null ? 'Work is optional' : 'Stopped at your goal') : M.fi !== null ? 'Work is optional at ' + ageYM(M.fi) : 'Not free yet by ' + Math.round(M.ax + M.sim.rows.length - 1)}</div>
+            <div className="sky-sub">{t >= M.k && !today ? 'living from the pot, in today’s €' : share !== null ? pct1(share) + ' of what stopping ' + (today ? 'now' : 'then') + ' needs' : ''}</div>
+          </React.Fragment>}
+        </div>
+      </div>
+      {M && <div className="sky-ctl">
+        <button onClick={() => setPlaying(p => !p)}>{playing ? 'Pause' : 'Play my life'}</button>
+        {!today && !playing && <button onClick={() => setT(0)}>Back to today</button>}
+        {today && !playing && <span className="sky-hint">or drag the sun</span>}
+      </div>}
+      {M && <div className="sky-key" role="slider" tabIndex={0} aria-label="Year of your life" aria-valuemin={Math.floor(M.ax)} aria-valuemax={95} aria-valuenow={Math.floor(age)}
+        aria-valuetext={'Age ' + Math.floor(age) + ', ' + fmt0(today ? netWorth : cur.total)} onKeyDown={keyd} style={{left: X(t) - 26, top: Yarc(t) - 26}}/>}
+    </div>
+  );
+}
+
+/* ---- Try it: three sliders, the plan answers while you drag ---- */
+function TryCard({ plan, data, setData, lens }){
+  const fp = plan.fp, ax = exactAge(fp.birthYear, fp.birthMD), root = data.fireParams || {};
+  const m0 = Math.round(contribAtAge(fp, ax)), s0 = Math.round((Number(fp.annualWithdrawal) || 0) / 12), g0 = plan.g;
+  const [v, setV] = useState({ m: m0, s: s0, g: g0 });
+  useEffect(() => { setV({ m: m0, s: s0, g: g0 }); }, [m0, s0, g0, lens]);
+  const d = React.useDeferredValue(v), fpKey = JSON.stringify(fp);
+  const run = q => { const x = q.m - m0;
+    return simulate(plan.pot, { ...fp, annualWithdrawal: q.s === s0 ? fp.annualWithdrawal : q.s * 12, monthlyContribution: Math.max(0, (Number(fp.monthlyContribution) || 0) + x),
+      contributionSchedule: (fp.contributionSchedule || []).map(c => ({ ...c, monthly: Math.max(0, (Number(c.monthly) || 0) + x) })) }, q.g, plan.infl); };
+  const base = React.useMemo(() => run({ m: m0, s: s0, g: g0 }), [fpKey, plan.pot, g0]);
+  const now = React.useMemo(() => run(d), [fpKey, plan.pot, d.m, d.s, d.g]);
+  const changed = v.m !== m0 || v.s !== s0 || Math.abs(v.g - g0) > 0.001;
+  const mo = base.fireAgeX !== null && now.fireAgeX !== null ? (base.fireAgeX - now.fireAgeX) * 12 : null;
+  const last = Math.min(now.rows.length - 1, base.rows.length - 1, Math.ceil(Math.max(base.fireT || base.T, now.fireT || now.T)) + 3);
+  const rows = now.rows.slice(0, last + 1).map((r, i) => ({ age: r.age, pot: r.real, was: base.rows[i].real, need: r.needReal }));
+  const keep = () => { const x = v.m - m0;
+    if (lens === 'sven') setData({ ...data, fireParams: { ...root, monthlyContribution: Math.max(0, (Number(root.monthlyContribution) || 0) + x), annualWithdrawal: v.s === s0 ? root.annualWithdrawal : v.s * 12, grossReturn: v.g,
+      contributionSchedule: (root.contributionSchedule || []).map(c => ({ ...c, monthly: Math.max(0, (Number(c.monthly) || 0) + x) })) } });
+    else { const cp = chProfile(root); setData({ ...data, fireParams: { ...root, charlotteContribution: Math.max(0, (Number(root.charlotteContribution) || 0) + x), grossReturn: v.g, charlotteProfile: { ...cp, personalSpendM: Math.max(0, (Number(cp.personalSpendM) || 0) + v.s - s0) } } }); } };
+  const S = (k, label, lo, hi, step, f, was) => (
+    <label className="try-s"><span className="try-l"><span>{label}</span><b className="num">{f(v[k])}</b></span>
+      <input type="range" min={lo} max={hi} step={step} value={v[k]} onChange={e => { const n = parseFloat(e.target.value); setV(q => ({ ...q, [k]: n })); }} style={{'--p': (v[k] - lo) / (hi - lo) * 100 + '%'}}/>
+      <span className="try-was">{Math.abs(v[k] - was) > 0.001 ? 'was ' + f(was) : 'as in your plan'}</span></label>);
+  const tip = o => { if (!o || !o.active || !o.payload || !o.payload.length) return null; const r = o.payload[0].payload;
+    return <div className="tipbox"><b>Age {r.age}</b><div>Pot <b className="num">{fmt0(r.pot)}</b></div>{changed && <div className="dim">was {fmt0(r.was)}</div>}<div className="dim">needed to stop {fmt0(r.need)}</div></div>; };
+  const per = x => fmt0(x) + ' a month', up = (x, to) => Math.max(to, Math.ceil(x * 2 / 100) * 100);
+  return (
+    <div className="card try">
+      <div className="try-head">
+        <div><h2 style={{margin:0}}>What if</h2><div className="sub">Move a slider and the plan answers straight away. Nothing is saved until you say so.</div></div>
+        <div className="try-out"><div className="try-age">{now.fireAgeX !== null ? <CountUp value={now.fireAgeX} format={ageYM} dur={260}/> : 'beyond ' + Math.round(now.ax + now.rows.length - 1)}</div>
+          <div className={'sub ' + (mo > 0.5 ? 'green' : mo < -0.5 ? 'red' : '')}>{!changed || mo === null || Math.abs(mo) < 0.5 ? 'the age you reach FI' : spanTxt(mo) + (mo > 0 ? ' sooner than your plan' : ' later than your plan')}</div></div>
+      </div>
+      <div className="try-grid">
+        <div className="try-sl">
+          {S('m', lens === 'ours' ? 'Together invest' : lens === 'charlotte' ? 'She invests' : 'You invest', 0, up(m0, 3000), 25, per, m0)}
+          {S('s', 'Life costs after FI', 500, up(s0, 4000), 25, per, s0)}
+          {S('g', 'Markets return', 3, 10, 0.25, x => pct1(x) + ' a year', g0)}
+          <div className="row" style={{gap:8, flexWrap:'wrap', minHeight:34}}>
+            {changed && lens !== 'ours' && <button className="btn btn-blue" onClick={keep}>Keep this in my plan</button>}
+            {changed && <button className="btn" onClick={() => setV({ m: m0, s: s0, g: g0 })}>Undo</button>}
+            {changed && lens === 'ours' && <span className="small dim">To keep it, change each person’s own view.</span>}
+          </div>
+        </div>
+        <div style={{width:'100%', height:230, minWidth:0}}>
+          <ResponsiveContainer>
+            <ComposedChart data={rows} margin={{top:8, right:8, left:0, bottom:0}}>
+              <defs><linearGradient id="tryg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--green)" stopOpacity={0.45}/><stop offset="100%" stopColor="var(--green)" stopOpacity={0.03}/></linearGradient></defs>
+              <CartesianGrid stroke="var(--rule)" strokeDasharray="3 3" vertical={false}/>
+              <XAxis dataKey="age" tick={{fontSize:11, fill:'var(--muted)'}} minTickGap={22}/>
+              <YAxis tickFormatter={kEur} tick={{fontSize:11, fill:'var(--muted)'}} width={52}/>
+              <Tooltip content={tip}/>
+              <Area type="monotone" dataKey="pot" stroke="var(--green)" strokeWidth={2.4} fill="url(#tryg)" isAnimationActive={false}/>
+              {changed && <Line type="monotone" dataKey="was" stroke="var(--dim)" strokeWidth={1.4} strokeDasharray="2 4" dot={false} isAnimationActive={false}/>}
+              <Line type="monotone" dataKey="need" stroke="var(--red)" strokeWidth={1.6} strokeDasharray="6 4" dot={false} isAnimationActive={false}/>
+              {now.fireT !== null && <ReferenceLine x={rows[Math.min(rows.length - 1, Math.ceil(now.fireT))].age} stroke="var(--yellow)" label={{ value:'FI', fontSize:11, fill:'var(--yellow)', position:'insideTopLeft' }}/>}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---- Phone bar, theme ---- */
+const ICONS = {
+  dash: 'M3 17h18M6.5 17a5.5 5.5 0 0 1 11 0M12 5v3M4.6 9.6l1.9 1.7M19.4 9.6l-1.9 1.7',
+  fire: 'M4 19L10 11l4 4 6-9M20 6v5M20 6h-5',
+  goals: 'M5 20V5M5 5h11l-2.5 3.5L16 12H5',
+  budget: 'M4 7h16v11H4zM4 11h16M8 15h3',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+};
+function Icon({ id }){ return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={id === 'more' ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[id]}/></svg>; }
+function PhoneBar({ tab, setTab }){
+  const [open, setOpen] = useState(false);
+  const main = [['dash', 'Home'], ['fire', 'FIRE'], ['goals', 'Plans'], ['budget', 'Budget']], rest = TABS.filter(t => !main.some(m => m[0] === t.id));
+  const inRest = rest.some(t => t.id === tab), go = id => { setOpen(false); setTab(id); };
+  return (
+    <React.Fragment>
+      {open && <div className="sheet-back" onClick={() => setOpen(false)}><div className="sheet" onClick={e => e.stopPropagation()}>
+        {rest.map(t => <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}>{t.title || t.label}</button>)}
+      </div></div>}
+      <nav className="phonebar" aria-label="Main">
+        {main.map(m => <button key={m[0]} className={tab === m[0] && !open ? 'on' : ''} aria-current={tab === m[0] ? 'page' : undefined} onClick={() => go(m[0])}><Icon id={m[0]}/><span>{m[1]}</span></button>)}
+        <button className={open || inRest ? 'on' : ''} aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon id="more"/><span>{inRest && !open ? (rest.filter(t => t.id === tab)[0].title || rest.filter(t => t.id === tab)[0].label) : 'More'}</span></button>
+      </nav>
+    </React.Fragment>
+  );
+}
+function themeNow(){ return document.documentElement.getAttribute('data-theme') === 'night' ? 'night' : 'day'; }
+function ThemeButton(){
+  const [th, setTh] = useState(themeNow());
+  const flip = () => { const n = th === 'night' ? 'day' : 'night'; document.documentElement.classList.add('theming'); window.__setTheme(n, true); setTh(n); setTimeout(() => document.documentElement.classList.remove('theming'), 600); };
+  return (
+    <button className={'theme-btn ' + th} onClick={flip} aria-label={th === 'night' ? 'Switch to day' : 'Switch to evening'} title={th === 'night' ? 'Day' : 'Evening'}>
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="moonm"><rect width="24" height="24" fill="#fff"/><circle className="moon-bite" cx="26" cy="4" r="8" fill="#000"/></mask></defs>
+        <circle cx="12" cy="12" r="7" fill="currentColor" mask="url(#moonm)"/></svg>
+    </button>
   );
 }
 
@@ -8631,37 +8952,10 @@ function DashboardTab({ data, lens = 'sven', setTab }){
 
   return (
     <div className="dash">
-      <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>// v65</span></span>
-        <span className="dstat">
-          <span>Lens {(OWNERS[lens] || 'Ours')}</span>
-          <span>{plural(vAssets.length, 'position')}</span>
-          <span>{plural(snaps.length, 'snapshot')}</span>
-          <span>GBP {String(fxRate).replace('.', ',')}</span>
-          <span>{ISO(TODAY).replace(/-/g, '')}</span>
-        </span>
-      </div>
+      <SkyHero data={data} lens={lens} greet={greet} name={greetName} dateLine={dateLine} netWorth={netWorth} snapDelta={snapDelta} setTab={setTab}/>
 
       <div className="bento">
-        <Panel n="02" title="Session" meta={nwLabel} to="networth" setTab={setTab} cls="b-session">
-          <div className="spread" style={{alignItems:'flex-end', gap:12, flexWrap:'wrap'}}>
-            <div style={{minWidth:0}}>
-              <div className="greet">{greet}, <i>{greetName}</i>.</div>
-              <div className="mono-lab" style={{marginTop:5}}>{dateLine} · day {dayOfYear} of 365</div>
-            </div>
-            <div style={{textAlign:'right'}}>
-              <div className="hero-num"><CountUp value={netWorth} format={fmt0}/></div>
-              <div className="mono-lab" style={{marginTop:3}}>
-                {fmt0(gross)} assets − {fmt0(debt)} debt
-              </div>
-              {snapDelta !== null &&
-                <div className="mono" style={{fontSize:11.5, marginTop:2, color: snapDelta >= 0 ? 'var(--green)' : 'var(--red)'}}>
-                  {(snapDelta >= 0 ? '▲ +' : '▼ −') + fmt0(Math.abs(snapDelta))} vs snapshot</div>}
-            </div>
-          </div>
-        </Panel>
-
-        <Panel n="05" title="Vitals" meta="Progress to FI" to="fire" setTab={setTab} cls="b-vitals">
+        <Panel n="05" title="Progress to FI" meta="" to="fire" setTab={setTab} cls="b-vitals">
           <div className="spread" style={{alignItems:'baseline'}}>
             <span className="hero-num green"><CountUp value={fiPct} format={pct1}/></span>
             <span className="mono-lab">of {fmt0(fiTarget)}</span>
@@ -8671,7 +8965,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
             <div className="statbox"><div className="mono-lab">FI pot</div><div className="sv">{fmt0(investable)}</div></div>
             <div className="statbox"><div className="mono-lab">Investing</div><div className="sv">{fmt0(contribM)}<span className="mono-lab"> /mo</span></div></div>
             <div className="statbox"><div className="mono-lab">Saving</div><div className="sv">{pct1(savingsRate)}</div></div>
-            <div className="statbox" title={'Goal age ' + tgtAge + ', ' + yrsToTarget + ' years away'}><div className="mono-lab">FI at age</div><div className="sv">{pSim.fireAgeX !== null ? Math.floor(pSim.fireAgeX + 1e-6) : '—'}<span className="mono-lab"> {pSim.fireYear !== null ? '· ' + pSim.fireYear : 'beyond horizon'}</span></div></div>
+            <div className="statbox" title={'Goal age ' + tgtAge + ', ' + yrsToTarget + ' years away'}><div className="mono-lab">FI, investing alone</div><div className="sv">{pSim.fireAgeX !== null ? Math.floor(pSim.fireAgeX + 1e-6) : '—'}<span className="mono-lab"> {pSim.fireYear !== null ? '· ' + pSim.fireYear : 'beyond horizon'}</span></div></div>
           </div>
           <div className="row" style={{justifyContent:'space-around', marginTop:11}}>
             <Ring pct={fiPct} color="var(--green)" label="FI" value={pct1(fiPct)}/>
@@ -8680,19 +8974,6 @@ function DashboardTab({ data, lens = 'sven', setTab }){
               value={propVal > 0 ? pct1(propEquity / propVal * 100) : '—'}/>
           </div>
           <div className="mono-lab" style={{marginTop:9, textAlign:'center'}}>Runway · the pot covers {runwayM < 10 ? runwayM.toFixed(1).replace('.', ',') : Math.round(runwayM)} months of spend</div>
-        </Panel>
-
-        <Panel n="01" title="Operator" meta="Config" to="settings" setTab={setTab} cls="b-op">
-          <div style={{fontFamily:"'Fraunces',Georgia,serif", fontSize:16, fontWeight:500, letterSpacing:'-.2px'}}>
-            {opName}</div>
-          <div className="mono-lab" style={{marginTop:2}}>Arnhem · NL</div>
-          <div style={{borderTop:'1px solid var(--rule)', margin:'10px 0 8px'}}/>
-          <div className="mono-lab">Focus</div>
-          <div style={{fontSize:13}}>FI accumulation</div>
-          <div className="mono-lab" style={{marginTop:7}}>Target</div>
-          <div style={{fontSize:13}}>Age {tgtAge} · now {age}</div>
-          <div className="mono-lab" style={{marginTop:7}}>Withdrawal</div>
-          <div style={{fontSize:13}}>{fp.swr || 4}% · spend × {Math.round(1/((fp.swr || 4)/100))}</div>
         </Panel>
 
         <Panel n="04" title="This month" meta={mk} to="budget" setTab={setTab} cls="b-month">
@@ -8710,7 +8991,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
               <span className="mono-lab">Month {pct1(monthPct)} gone</span></div>
             <div style={{position:'relative', height:9, background:'var(--bg)', borderRadius:5, marginTop:5}}>
               <div className="growbar" style={{position:'absolute', left:0, top:0, height:'100%',
-                width:Math.min(100, spendPct) + '%', background:'linear-gradient(90deg,#4A211C,#5E6B3B)', borderRadius:5}}/>
+                width:Math.min(100, spendPct) + '%', background:'linear-gradient(90deg,var(--blue),var(--green))', borderRadius:5}}/>
               <div style={{position:'absolute', left:Math.min(100, monthPct) + '%', top:-3, width:1.5, height:15,
                 background:'var(--gold)'}} title="How far through the month you are"/>
             </div>
@@ -8784,6 +9065,16 @@ function DashboardTab({ data, lens = 'sven', setTab }){
         </Panel>
 
         <ImpulseBuy data={data} lens={lens}/>
+      </div>
+      <div className="dash-status">
+        <span>Sven Finance <span style={{opacity:.55}}>v66</span></span>
+        <span className="dstat">
+          <span>Lens {(OWNERS[lens] || 'Ours')}</span>
+          <span>{plural(vAssets.length, 'position')}</span>
+          <span>{plural(snaps.length, 'snapshot')}</span>
+          <span>GBP {String(fxRate).replace('.', ',')}</span>
+          <span>{ISO(TODAY).replace(/-/g, '')}</span>
+        </span>
       </div>
     </div>
   );
@@ -8885,12 +9176,12 @@ function FinanceModel(){
           <svg width="30" height="30" viewBox="0 0 120 120" aria-hidden="true" style={{flexShrink:0}}>
             <defs><clipPath id="dawnHdr"><rect x="0" y="0" width="120" height="74"/></clipPath></defs>
             <g style={{animation:'rayPulse 6s ease-in-out infinite 2s'}}>
-              <line x1="60" y1="14" x2="60" y2="26" stroke="#988C6C" strokeWidth="3" strokeLinecap="round" style={{animation:'fadein .5s ease both .9s'}}/>
-              <line x1="30" y1="26" x2="39" y2="36" stroke="#988C6C" strokeWidth="3" strokeLinecap="round" style={{animation:'fadein .5s ease both 1s'}}/>
-              <line x1="90" y1="26" x2="81" y2="36" stroke="#988C6C" strokeWidth="3" strokeLinecap="round" style={{animation:'fadein .5s ease both 1s'}}/>
+              <line x1="60" y1="14" x2="60" y2="26" stroke="var(--gold)" strokeWidth="3" strokeLinecap="round" style={{animation:'fadein .5s ease both .9s'}}/>
+              <line x1="30" y1="26" x2="39" y2="36" stroke="var(--gold)" strokeWidth="3" strokeLinecap="round" style={{animation:'fadein .5s ease both 1s'}}/>
+              <line x1="90" y1="26" x2="81" y2="36" stroke="var(--gold)" strokeWidth="3" strokeLinecap="round" style={{animation:'fadein .5s ease both 1s'}}/>
             </g>
-            <g clipPath="url(#dawnHdr)"><circle cx="60" cy="74" r="25" fill="#4A211C" style={{animation:'riseUp .95s cubic-bezier(.2,.8,.2,1) both .4s'}}/></g>
-            <line x1="14" y1="74" x2="106" y2="74" stroke="#988C6C" strokeWidth="3.4" strokeLinecap="round" strokeDasharray="92" style={{animation:'drawStroke .8s ease both .25s'}}/>
+            <g clipPath="url(#dawnHdr)"><circle cx="60" cy="74" r="25" fill="var(--blue)" style={{animation:'riseUp .95s cubic-bezier(.2,.8,.2,1) both .4s'}}/></g>
+            <line x1="14" y1="74" x2="106" y2="74" stroke="var(--gold)" strokeWidth="3.4" strokeLinecap="round" strokeDasharray="92" style={{animation:'drawStroke .8s ease both .25s'}}/>
           </svg>
           <div style={{display:'flex', flexDirection:'column'}}>
             <span className="wm">Sven <span className="fin">Finance</span></span>
@@ -8904,7 +9195,7 @@ function FinanceModel(){
               onClick={() => setLens(L[0])}>{L[1]}</button>
           ))}
         </div>
-        <HeaderPill liquid={liquid} snapshots={data.snapshots} lens={lens}/>
+        <div className="head-end"><HeaderPill liquid={liquid} snapshots={data.snapshots} lens={lens}/><ThemeButton/></div>
       </div>
 
       <nav className="tabs" role="tablist" ref={navRef}>
@@ -8916,6 +9207,8 @@ function FinanceModel(){
         ))}
         <span className="tab-ind" aria-hidden="true" style={{transform:'translateX(' + ind.left + 'px)', width: ind.width}}/>
       </nav>
+
+      <PhoneBar tab={tab} setTab={setTab}/>
 
       <main key={tab} className={enter.k + ' v' + (enter.n % 2)}>
         {tab === 'dash'     && <DashboardTab data={data} lens={lens} setTab={setTab}/>}

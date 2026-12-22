@@ -5,7 +5,8 @@ Sven Finance, a personal household finance dashboard built as a PWA. Single `ind
 ## Features
 
 - **Lenses** Me / Charlotte / Ours on every tab
-- **Dashboard** bento instrument panel with FI, Coast FI and milestone ladder
+- **Day and evening** theme, follows the device until you choose, with a bottom bar on phones
+- **Dashboard** your life as a landscape with a sun you drag through the years, then what needs a look, the month, milestones
 - **Net Worth** assets and liabilities, GBP with live FX, crypto prices, per-asset "Counts toward FI" toggle
 - **FIRE** FI number, projection under the Box 3 law adopted in December 2026, Coast FI, AOW and pension bridge model, odds, levers
 - **Plans** the big picture to age 95 with switches, 5 year plan, next home, gifts from parents, savings goals
