@@ -464,7 +464,7 @@ window.__setTheme = function(n, save){
   .fp-item{ cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; } .fp-item:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; } .fp-item.lifted{ opacity:.3; }
   .fp-item.ghost{ position:fixed; z-index:200; pointer-events:none; margin:0; transition:none; animation:none; box-shadow:0 14px 34px rgba(0,0,0,.35); } .fp-to{ margin-top:6px; font-weight:700; color:var(--accent); }
   .fp-year.over{ outline:2px dashed var(--accent); outline-offset:-2px; } body.fp-dragging, body.fp-dragging *{ cursor:grabbing !important; user-select:none; -webkit-user-select:none; }
-  .fp-date{ background:none; border:none; font:inherit; color:var(--muted); padding:3px 2px; cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; } .fp-date:focus-visible{ outline:2px solid var(--blue); border-radius:4px; } .fp-imeta input{ font:inherit; max-width:100%; padding:3px 5px; }
+  .fp-date{ background:none; border:none; font:inherit; color:var(--muted); padding:3px 2px; cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; } .fp-date.red{ color:var(--red); } .fp-date.green{ color:var(--green); } .fp-date:focus-visible{ outline:2px solid var(--blue); border-radius:4px; } .fp-imeta input{ font:inherit; max-width:100%; padding:3px 5px; }
   .fp-moved{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--bg); border-radius:12px; padding:10px 14px; margin-top:10px; font-size:14px; }
   .fp-item.out{ border-left-color:rgba(162,73,43,.55); } .fp-item.in{ border-left-color:rgba(94,107,59,.6); }
   .fp-item.link{ background:rgba(59,106,160,.06); }
@@ -960,6 +960,8 @@ function migrate(d){
     d.fivePlan = { ...d.fivePlan, _noHenStag: true,
       items: d.fivePlan.items.filter(x => !(x.est && (x.title === 'Hen do' || x.title === 'Stag do'))) };
   }
+  /* v73. A car price that was only my guess goes to the top of the usual budget, once. */
+  if (!d.fivePlan._carV73) d.fivePlan = { ...d.fivePlan, _carV73: true, items: d.fivePlan.items.map(x => x.est && x.kind === 'cost' && x.amount === 38000 && /\bcar\b/i.test(x.title || '') ? { ...x, amount: 30000 } : x) };
   if (!d.giftSettings || typeof d.giftSettings !== 'object') d.giftSettings = {};
   if (!d.mortgageCalc || typeof d.mortgageCalc !== 'object') d.mortgageCalc = {};
   if (!Array.isArray(d.goals)) d.goals = [{ id:'goal-car-2028', name:'New car', icon:'🚗', target:25000, targetDate:'2028-06', saved:0, monthly:0 }];
@@ -4151,7 +4153,7 @@ function giftLedger(data){
     const ym = ymParts(g.date, TODAY.getFullYear(), TODAY.getMonth() + 1), uk = g.from === 'uk';
     const amt = Math.max(0, Number(g.amount) || 0), when = ym[0] + (ym[1] - 0.5) / 12;
     const to = (g.to === 'charlotte' || g.to === 'sven' || g.to === 'both') ? g.to : (uk ? 'charlotte' : 'sven');
-    return { ...g, uk, y: ym[0], m: ym[1], when, amt, eur: uk ? amt * fx : amt, future: when > now, to, sh: giftShares(to),
+    return { ...g, uk, y: ym[0], m: ym[1], when, amt, eur: uk ? amt * fx : amt, future: when > now, counts: !!g.sure || !!data._withHopes, to, sh: giftShares(to),
       use: g.use || 'invest', tax: 0, taxBy: { sven: 0, charlotte: 0 }, nlTaxed: false, notes: [] };
   }).sort((a, b) => a.when - b.when);
   const warnings = [], nlYears = [];
@@ -4229,7 +4231,7 @@ function giftNetFor(r, lens){ return lens === 'ours' ? r.net : (r.netBy[lens] ||
 /* Gifts still to come that get invested, as one-off amounts for a lens's projection. */
 function giftLumps(data, lens){
   if (!data || !(data.gifts || []).length) return [];
-  return giftLedger(data).rows.filter(r => r.future && r.use === 'invest' && giftNetFor(r, lens) > 0.5)
+  return giftLedger(data).rows.filter(r => r.counts && r.future && r.use === 'invest' && giftNetFor(r, lens) > 0.5)
     .map(r => ({ year: r.y, when: r.when, amount: giftNetFor(r, lens), gift: true, uk: r.uk, to: r.to,
       label: (r.uk ? 'Gift from Charlotte’s parents' : 'Gift from Sven’s parents') }));
 }
@@ -4279,7 +4281,8 @@ function mortgageModel(data, over){
   const flatHome = (withC && s.useFlat && sale.active) ? sale.toHome : 0;
   const gl = giftLedger(data);
   const giftPart = g => (withS ? g.netBy.sven : 0) + (withC ? g.netBy.charlotte : 0);
-  const giftRows = gl.rows.filter(g => g.use === 'home' && giftPart(g) > 0.5);
+  const giftRows = gl.rows.filter(g => g.counts && g.use === 'home' && giftPart(g) > 0.5);
+  const hoped = gl.rows.filter(g => !g.counts && g.use === 'home').reduce((t, g) => t + giftPart(g), 0);
   const giftHome = giftRows.reduce((t, g) => t + giftPart(g), 0);
   const extraOwn = Math.max(0, Number(s.extraOwn) || 0);
   const own = homeSale + flatHome + giftHome + extraOwn;
@@ -4320,7 +4323,7 @@ function mortgageModel(data, over){
   const sens = [-1, 0, 1].map(d => { const rt = Math.max(0.5, rate + d); return { d, rate: rt, max: maxAt(rt).max, pay: payOf(L, rt) }; });
   return { s, R, year, month: ym[1], withS, withC, single, gS, gC, income, debtS, debtM, rate, term, price, labelBonus, singleBonus, M,
     buyers: A.buyers, transferTax: A.transferTax, nhgFee: A.nhgFee, nhgOk: A.nhgOk, otherCosts, total: A.total, need: A.need, cap: A.cap,
-    loan: L, short: A.short, spare: A.spare, maxPrice, own, homeSale, hs, flatHome, giftHome, giftRows, extraOwn, sale,
+    loan: L, short: A.short, spare: A.spare, maxPrice, own, homeSale, hs, flatHome, giftHome, giftRows, hoped, extraOwn, sale,
     grossM, netM, years, totalInterest, ewfY, hra, nowNetM, nowGrossM: mortPay(data), sens, ltv: price > 0 ? L / price * 100 : 0 };
 }
 /* What the new home does to the FI date of the people buying it. */
@@ -5304,7 +5307,7 @@ function MortgageCard({ data, setData }){
           </div>}
           {m.withS && !s.sellHome && <div className="kv"><span className="k">Orchislaan <span className="dim small">kept, not sold</span></span><span className="v">€ 0</span></div>}
           {m.withC && <div className="kv"><span className="k">London flat, the part for a home <span className="dim small">{m.sale.active ? 'from her sale plan' : 'no sale planned'}</span></span><span className="v">{fmt0(m.flatHome)}</span></div>}
-          <div className="kv"><span className="k">Gifts marked for the home <span className="dim small">{m.giftRows.length ? m.giftRows.length + ' in the gifts card' : 'none yet'}</span></span><span className="v">{fmt0(m.giftHome)}</span></div>
+          <div className="kv"><span className="k">Gifts marked for the home <span className="dim small">{m.hoped > 0 ? fmt0(m.hoped) + ' hoped for, not counted' : m.giftRows.length ? m.giftRows.length + ' in the gifts card' : 'none yet'}</span></span><span className="v">{fmt0(m.giftHome)}</span></div>
           <div className="kv"><span className="k">Other savings you put in</span><span className="v"><NumInput value={s.extraOwn} step={1000} width={100} onChange={v => set({ extraOwn: v })}/></span></div>
           <div className="kv"><span className="k">Mortgage</span><span className="v">{fmt0(m.loan)}</span></div>
           {!fits && <div className="kv"><span className="k red">Still missing</span><span className="v red">{fmt0(m.short)}</span></div>}
@@ -5417,12 +5420,12 @@ function GiftsCard({ data, setData, lens }){
       months: (a.fireAgeX !== null && b.fireAgeX !== null) ? (b.fireAgeX - a.fireAgeX) * 12 : null,
       dReal: a.realAtTarget - b.realAtTarget, target: plan.fp.targetAge };
   }), key);
-  const repay = L.rows.filter(r => r.future && r.use === 'mortgage').reduce((t, r) => t + r.netBy.sven, 0);
+  const repay = L.rows.filter(r => r.counts && r.future && r.use === 'mortgage').reduce((t, r) => t + r.netBy.sven, 0);
   const rate = Number(p.interestRate) || 3;
   const am0 = repay > 0 ? amortize(p.mortgageBalance || 0, rate, mortPay(data), 0) : null;
   const am1 = repay > 0 ? amortize(Math.max(0, (p.mortgageBalance || 0) - repay), rate, mortPay(data), 0) : null;
   const hra = nlRules(y0).hra / 100;
-  const homeSum = L.rows.filter(r => r.use === 'home').reduce((t, r) => t + r.net, 0);
+  const homeSum = L.rows.filter(r => r.counts && r.use === 'home').reduce((t, r) => t + r.net, 0);
   const nm = w => w === 'sven' ? 'Sven' : 'Charlotte';
   const noteTxt = n => {
     const who = n.who.length > 1 ? 'you two together' : nm(n.who[0]);
@@ -5464,9 +5467,10 @@ function GiftsCard({ data, setData, lens }){
             <select value={r.use} onChange={e => upd(r.id, { use: e.target.value })}>{USES.map(u => <option key={u[0]} value={u[0]}>{u[1]}</option>)}</select>
             {!r.uk && <label className="row small" style={{gap:6, cursor:'pointer'}} title="Once in a lifetime, for a child or partner aged 18 to 39"><input type="checkbox" checked={!!r.once} onChange={e => upd(r.id, { once: e.target.checked })}/> one-time higher exemption</label>}
             {r.uk && <label className="row small" style={{gap:6, cursor:'pointer'}} title="Each parent may give £5.000 to a child for a wedding, £1.000 to someone else"><input type="checkbox" checked={!!r.wedding} onChange={e => upd(r.id, { wedding: e.target.checked })}/> wedding gift</label>}
+            <select value={r.sure ? '1' : ''} aria-label="How sure is this gift" onChange={e => upd(r.id, { sure: !!e.target.value })}><option value="">Hoped for, not counted</option><option value="1">Agreed, counts in the plans</option></select>
             <button className="btn" style={{padding:'2px 9px', marginLeft:'auto'}} onClick={() => setGifts(gifts.filter(g => g.id !== r.id))} title="Remove">🗑</button>
           </div>
-          <div className="gift-out small">{line(r)}{!r.future ? <span className="dim"> Already received, so it sits in your balances and is not added again.</span> : ''}</div>
+          <div className="gift-out small">{line(r)}{!r.counts ? <span className="dim"> Not in any plan until you set it to agreed.</span> : !r.future ? <span className="dim"> Already received, so it sits in your balances and is not added again.</span> : ''}</div>
         </div>
       ))}
       {L.warnings.map((w, i) => <div key={i} className="sub" style={{color:'var(--red)'}}>{w}</div>)}
@@ -5570,7 +5574,7 @@ function fivePlanModel(data, lens, opt){
     if (sale.toInvest > 0) events.push({ id:'flat-inv', i, title:'London flat sale, invested', cat:'money', who:'charlotte', kind:'income', from:'invest', link:true, amt: sale.toInvest * sc, inPlan:true });
   }
   /* gifts from the gifts card */
-  if ((data.gifts || []).length) giftLedger(data).rows.filter(r => r.future).forEach(r => {
+  if ((data.gifts || []).length) giftLedger(data).rows.filter(r => r.counts && r.future).forEach(r => {
     const v = giftNetFor(r, lens); if (!(v > 0.5)) return;
     const to = r.use === 'home' ? 'home' : r.use === 'invest' ? 'invest' : r.use === 'mortgage' ? 'mortgage' : 'savings';
     events.push({ id:'gift-' + r.id, i: ymIdx(r.y, r.m), title: (r.uk ? 'Gift from Charlotte’s parents' : 'Gift from Sven’s parents'), cat:'money',
@@ -5653,7 +5657,7 @@ function FivePlanCard({ data, setData, lens }){
   const add = () => setItems(P.items.concat([{ id: uid(), ym: (TODAY.getFullYear() + 1) + '-06', title:'New plan', who:'joint', kind:'cost', amount:1000, cur:'EUR', from:'savings', cat:'us' }]));
   const fi = useDeferred(() => fivePlanFi(data, lens, md), JSON.stringify([data.fivePlan, data.gifts, data.mortgageCalc, data.fireParams, data.assets, lens]));
   const [edit, setEdit] = useState(false);
-  const board = useRef(null), dragging = useRef(false), live = useRef(null), [moved, setMoved] = useState(null), [dateOf, setDateOf] = useState(null), focusOn = useRef(null);
+  const board = useRef(null), dragging = useRef(false), live = useRef(null), [moved, setMoved] = useState(null), [dateOf, setDateOf] = useState(null), [amtOf, setAmtOf] = useState(null), focusOn = useRef(null);
   /* the same month in the new year, never before this month */
   const landing = (e, y) => Math.max(md.now, ymIdx(y, ymOf(e.i)[1]));
   const move = (e, i) => { if (i === e.i || i < md.now) return; const nd = moveOnBoard(data, e, ymText(i)); setMoved({ title: e.title, to: shortYM(i), prev: data, was: md.low.v, is: fivePlanModel(nd, lens).low.v, after: nd }); setData(nd); };
@@ -5727,7 +5731,7 @@ function FivePlanCard({ data, setData, lens }){
         </div>
       </div>
 
-      <div className="sub mt">Drag a card to another year, on your phone hold it first. Tap its date to pick a month. The house, the flat sale and the gifts move in their own cards too.</div>
+      <div className="sub mt">Drag a card to another year, on your phone hold it first. Tap a date or an amount to change it, the amount is the full price. The house, the flat sale and the gifts move in their own cards too.</div>
       {moved && moved.after === data && <div className="fp-moved reveal-in" role="status"><span><b>{moved.title}</b> moved to {moved.to}. Lowest point of the plans pot {Math.abs(moved.is - moved.was) < 1 ? 'stays ' + fmt0(moved.is) : 'goes from ' + fmt0(moved.was) + ' to ' + fmt0(moved.is)}.</span><button className="btn" onClick={() => { setData(moved.prev); setMoved(null); }}>Undo</button></div>}
       <div className="fp-years mt" ref={board}>
         {md.years.map((y, k) => (
@@ -5746,9 +5750,13 @@ function FivePlanCard({ data, setData, lens }){
                       ? <input type="month" autoFocus aria-label={'Month for ' + e.title} defaultValue={ymText(e.i)} min={ymText(md.now)} max={ymText(md.end)} onKeyDown={k => { if (k.key === 'Enter') k.currentTarget.blur(); if (k.key === 'Escape') setDateOf(null); }}
                           onBlur={k => { const p = /^(\d{4})-(\d{2})$/.exec(k.target.value); setDateOf(null); if (p) move(e, Math.min(md.end, Math.max(md.now, ymIdx(Number(p[1]), Number(p[2]))))); }}/>
                       : <button className="fp-date" aria-label={'Change the month of ' + e.title} onClick={() => setDateOf(e.id)}>{shortYM(e.i)}{e.monthly ? ' on' : ''}</button>}
-                    {!(e.house && Math.abs(e.amt) < 0.5) && <b className={'num ' + (e.amt < 0 ? 'red' : 'green')}>{e.amt < 0 ? '−' : '+'}{fmt0(Math.abs(e.amt))}{e.monthly ? '/mo' : ''}</b>}</div>
+                    {!(e.house && Math.abs(e.amt) < 0.5) && (() => { const it = P.items.filter(x => x.id === e.id)[0], txt = (e.amt < 0 ? '−' : '+') + fmt0(Math.abs(e.amt)) + (e.monthly ? '/mo' : '');
+                      if (it && amtOf === e.id) return <input type="number" inputMode="numeric" min="0" autoFocus aria-label={'Full amount of ' + e.title} defaultValue={it.amount} style={{width:92, marginLeft:'auto'}} onKeyDown={k => { if (k.key === 'Enter') k.currentTarget.blur(); if (k.key === 'Escape') setAmtOf(null); }}
+                        onBlur={k => { const v = Number(k.target.value); setAmtOf(null); if (k.target.value !== '' && v >= 0 && v !== it.amount) setItems(P.items.map(x => x.id === e.id || (it.pair && x.pair === it.pair) ? { ...x, amount: v, est: false } : x)); }}/>;
+                      return it ? <button className={'fp-date num ' + (e.amt < 0 ? 'red' : 'green')} style={{fontWeight:700, marginLeft:'auto'}} aria-label={'Change the amount of ' + e.title} onClick={() => setAmtOf(e.id)}>{txt}</button> : <b className={'num ' + (e.amt < 0 ? 'red' : 'green')}>{txt}</b>; })()}</div>
+                  {(() => { const it = P.items.filter(x => x.id === e.id)[0]; return it && it.est && e.amt <= -10000 ? <div className="small dim">rough guess, tap the amount to change it</div> : null; })()}
                   {(e.from === 'invest' || e.from === 'home') && <div className="small dim">{e.from === 'home' ? 'held for the house' : e.amt < 0 ? 'paid from investments' : 'goes into investments'}</div>}
-                  {e.house && md.house && <div className="small dim">own money {fmt0(md.m.own)}{md.house.extraOwn > 0 ? ', ' + fmt0(md.house.extraOwn) + ' from savings' : ', from the flat, gifts and Orchislaan'} · mortgage {fmt0(md.house.loan)}{md.house.short > 0 ? <span className="red"> · {fmt0(md.house.short)} short</span> : ''}{md.house.deltaM ? ' · ' + (md.house.deltaM > 0 ? '+' : '−') + fmt0(Math.abs(md.house.deltaM)) + '/mo net after' : ''}</div>}
+                  {e.house && md.house && <div className="small dim">own money {fmt0(md.m.own)}{md.house.extraOwn > 0 ? ', ' + fmt0(md.house.extraOwn) + ' from savings' : md.m.giftHome > 0 ? ', from the flat, gifts and Orchislaan' : ', from the flat and Orchislaan'} · mortgage {fmt0(md.house.loan)}{md.house.short > 0 ? <span className="red"> · {fmt0(md.house.short)} short</span> : ''}{md.house.deltaM ? ' · ' + (md.house.deltaM > 0 ? '+' : '−') + fmt0(Math.abs(md.house.deltaM)) + '/mo net after' : ''}{md.m.hoped > 0 && (() => { const w = mortgageModel({ ...data, _withHopes: true }); return <span> · with the hoped gift {fmt0(w.loan)} mortgage</span>; })()}</div>}
                 </div>
               ))}
             </div>
@@ -9250,7 +9258,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
         <ImpulseBuy data={data} lens={lens}/>
       </div>
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>v72</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>v73</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
