@@ -529,7 +529,8 @@ window.__setTheme = function(n, save){
   html[data-theme="night"] .tipbox, html[data-theme="night"] .sheet, html[data-theme="night"] .modal{ box-shadow:0 14px 40px rgba(0,0,0,.45); }
   html[data-theme="night"] .modal-back, html[data-theme="night"] .sheet-back{ background:rgba(8,8,16,.62); }
   html[data-theme="night"] .badge-blue{ background:rgba(181,162,220,.18); }
-  html[data-theme="night"] a{ color:var(--blue); }
+  html[data-theme="night"] a:not(.btn){ color:var(--blue); }
+  a.btn{ color:var(--text); } a.btn.btn-blue{ color:var(--bg); }
   html.theming, html.theming *{ transition: background-color .5s ease, border-color .5s ease, color .4s ease !important; }
 
   /* calmer labels: one voice instead of typewriter capitals */
@@ -9153,7 +9154,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
         <ImpulseBuy data={data} lens={lens}/>
       </div>
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>v68</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>v69</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>

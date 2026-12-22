@@ -63,7 +63,7 @@ export class BankLink {
   /* ---- who may ask ---- */
   code() {
     const c = String(this.env.FINTRACK_CODE || '').trim();
-    if (c.length < 40) throw new Problem(503, 'NO_CODE', 'The server has no Fintrack code yet. Set FINTRACK_CODE in Cloudflare.');
+    if (!/^[\w-]{40,}$/.test(c)) throw new Problem(503, 'NO_CODE', 'The server has no Fintrack code yet. Set FINTRACK_CODE in Cloudflare.');
     return c;
   }
   async allowed(req) {
