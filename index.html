@@ -6790,14 +6790,17 @@ function extractMerchant(name, mede){
 
 /* Seed keyword rules — fallback only, mapped to ING category ids */
 const SEED_RULES = {
-  'boodschappen':     ['albert heijn','jumbo','lidl','aldi','dirk','plus ','coop','picnic','hema','action'],
-  'restaurants-bars': ['restaurant','cafe','café','bar ','hop','mcdonald','kfc','burger','pizza','thuisbezorgd','uber eats','domino'],
-  'transport':        ['shell','bp ','esso','tango','tinq','total','ns ','gvb','ret ','htm','uber','bolt','ov-chipkaart'],
-  'vrije-tijd':       ['spotify','netflix','disney','hbo','pathe','pathé','bioscoop','concertgebouw','ticketmaster'],
-  'gezondheid':       ['apotheek','huisarts','tandarts','kruidvat','etos','douglas','rituals'],
-  'winkelen':         ['bol.com','amazon','zalando','aliexpress','coolblue','mediamarkt','ikea'],
+  'vaste-lasten':     ['ing hypotheken','ing bank n v hypotheken','ing bank n v hypothekenincasso','vve ','vereniging van eigenaars','eneco','essent ','vattenfall','budget energie','odido','kpn ','allianz direct','klaverblad','monuta','belastingsamenwerking','waterschap','kosten oranjepakket','kosten ing go','kosten tweede rekeninghouder'],
+  'boodschappen':     ['albert heijn','ah to go','jumbo','lidl','aldi','dirk','plus ','coop','picnic','hema','action','spar ','dekamarkt','supermarkt','seren supermarkt','delhaize','ad delhaize','proxy delhaize','intermarche','kaufland','super u','sainsburys','tesco','slagerij'],
+  'restaurants-bars': ['restaurant','cafe','café','bar ','hop ','mcdonald','mc donald','kfc','burger','pizza','pizzeria','thuisbezorgd','uber eats','domino','cafetaria','foodhall'],
+  'transport':        ['ovpay','www ovpay','fieten olie','shell','bp ','esso','tango','tinq','total','ns ','gvb','ret ','htm','uber','bolt','ov-chipkaart','trainline','trainpal','ryanair','makro bst tanken'],
+  'vrije-tijd':       ['spotify','netflix','disney','hbo','pathe','pathé','bioscoop','concertgebouw','ticketmaster','exchanged to'],
+  'gezondheid':       ['apotheek','huisarts','tandarts','kruidvat','etos','douglas','rituals','infomedics'],
+  'winkelen':         ['bol.com','bol com','amazon','zalando','aliexpress','coolblue','mediamarkt','media markt','ikea','decathlon'],
   'inkomsten':        ['salaris','vmi holland','embla medical'],
 };
+/* a keyword counts at the start of a word, so "hop" is not found in "shop" */
+function seedHit(fp, k){ return (' ' + fp + ' ').indexOf(' ' + k) >= 0; }
 
 /* Priority: 1) ING's own category column  2) learned rules  3) seed keywords
    4) fuzzy suggestion  5) uncategorised */
@@ -6815,7 +6818,7 @@ function categorizeTx(tx, data){
   const lr = (data.learnedRules || []).find(r => r.pattern && (fp.includes(r.pattern) || r.pattern.includes(fp)));
   if (lr){ tx.categoryId = lr.categoryId; tx.source = 'learned'; tx.status = 'auto'; tx.ruleId = lr.pattern; return tx; }
   for (const cid of Object.keys(SEED_RULES)){
-    if (SEED_RULES[cid].some(k => fp.includes(k))){
+    if (SEED_RULES[cid].some(k => seedHit(fp, k))){
       tx.categoryId = cid; tx.source = 'seed'; tx.status = 'auto'; return tx;
     }
   }
@@ -6897,8 +6900,8 @@ function parseBankFiles(files, data){
   files.forEach(f => { if (f.iban) ibans.add(f.iban); });
   const gbp = (data.fx && data.fx.GBP) || 1.17, contrib = ((data.household || {}).jointContribEach) || 1000;
   const hasRev = files.some(f => f.kind === 'revolut') || (data.transactions || []).some(t => t.bank === 'revolut');
-  const out = [], fails = [], batch = new Set(); let dups = 0, pending = 0;
-  const ingOwn = (f, name, mede, counter, amount) => (!!counter && ibans.has(counter)) || ((!counter || f.live) && /spaarrekening/i.test(name + ' ' + mede)) || /\b(flatex|degiro|trade ?republic)\b/i.test(name + ' ' + mede)
+  const out = [], fails = [], batch = new Set(); let dups = 0, pending = 0, foreign = 0;
+  const ingOwn = (f, name, mede, counter, amount) => (!!counter && (ibans.has(counter) || OWN_BANKS.test(counter))) || ((!counter || f.live) && /spaarrekening/i.test(name + ' ' + mede)) || /\b(flatex|degiro|trade ?republic)\b/i.test(name + ' ' + mede)
     || (hasRev && /^revolut\b/i.test(name))
     || (f.account === 'joint' && amount >= 100 && !!counter && !/\b(b\.?v\.?|n\.?v\.?|stichting|belasting\w*|gemeente|verzeker\w*)(\s|$|,)/i.test(name))
     || (f.account !== 'joint' && Math.abs(amount + contrib) < 0.005 && /gezamenlijk|gemeenschappelijk|joint|en\/of/i.test(name + ' ' + mede));
@@ -6926,11 +6929,9 @@ function parseBankFiles(files, data){
     if (f.live){
       f.items.forEach(it => {
         const all = it.name + ' ' + it.info, counter = norm(it.counter);
-        if (it.cur !== 'EUR' && it.cur !== 'GBP'){
-          const k = 'live|' + f.account + '|' + kind + '|' + it.date + '|' + it.raw + '|' + it.cur + '|' + (it.ref || normKey(it.name)); if (known.has(djb2(k))) return;
-          fails.push({ key: djb2(k), file: f.name, raw: [it.date, it.name, it.raw, it.cur].join(' ; ').slice(0, 160), reason:'Amount is in ' + it.cur + ', fill in the euro amount', fix:{ date: it.date, desc: it.name, amount:'' }, account: f.account }); return; }
+        if (it.cur !== 'EUR' && it.cur !== 'GBP'){ foreign++; return; }
         const amount = Math.round(it.raw * (it.cur === 'GBP' ? gbp : 1) * 100) / 100, merchant = kind === 'ing' ? extractMerchant(it.name, it.info) : it.name;
-        const own = kind === 'ing' ? ingOwn(f, it.name, it.info, counter, amount) : (!!counter && ibans.has(counter)) || /\b(top[- ]?up|opwaardering|exchanged? to|omgewisseld|gewisseld)\b/i.test(all) || revOwn(all, true) || (f.account === 'joint' && amount >= 100 && !!counter && !/\b(b\.?v\.?|n\.?v\.?|ltd|refund|terugbetaling)(\s|$|,)/i.test(all));
+        const own = kind === 'ing' ? ingOwn(f, it.name, it.info, counter, amount) : !FX_OUT.test(all) && ((!!counter && ibans.has(counter)) || /\b(top[- ]?up|opwaardering|exchanged? to|omgewisseld|gewisseld)\b/i.test(all) || revOwn(all, true) || (f.account === 'joint' && amount >= 100 && !!counter && !/\b(b\.?v\.?|n\.?v\.?|ltd|refund|terugbetaling)(\s|$|,)/i.test(all)));
         push({ date: it.date, amount, descClean: merchant, descRaw: (it.name + (it.info ? ' · ' + it.info : '')).slice(0, 140), isTransfer: own, fx: it.cur === 'GBP' },
           'live|' + f.account + '|' + kind + '|' + it.date + '|' + it.raw.toFixed(2) + '|' + it.cur + '|' + (it.ref || normKey(it.name)));
       });
@@ -6947,10 +6948,10 @@ function parseBankFiles(files, data){
           if (!date) throw new Error('Unrecognised date "' + start + '"');
           const raw = numAny(get(row, REV.amount), true), fee = numAny(get(row, REV.fee), true) || 0, cur = get(row, REV.cur).toUpperCase() || 'EUR';
           if (isNaN(raw)) throw new Error('Unrecognised amount');
-          if (cur !== 'EUR' && cur !== 'GBP') throw new Error('Amount is in ' + cur + ', fill in the euro amount');
+          if (cur !== 'EUR' && cur !== 'GBP'){ foreign++; return; }
           const amount = Math.round((raw - fee) * (cur === 'GBP' ? gbp : 1) * 100) / 100, current = !product || /current|huidig|lopend/.test(product);
           const interest = /INTEREST|RENTE/.test(type) || /\b(interest|rente)\b/i.test(merchant);
-          const own = /TOPUP|TOP_UP|EXCHANGE|OPWAARD|WISSEL|POCKET/.test(type) || (!current && !interest) || revOwn(merchant, /TRANSFER|OVERSCHRIJV|OVERBOEK/.test(type));
+          const own = !FX_OUT.test(merchant) && (/TOPUP|TOP_UP|EXCHANGE|OPWAARD|WISSEL|POCKET/.test(type) || (!current && !interest) || revOwn(merchant, /TRANSFER|OVERSCHRIJV|OVERBOEK/.test(type)));
           const b = numAny(get(row, REV.bal), true); if (current && !isNaN(b)) bals.push({ s: get(row, REV.done) || start, date, v: b * (cur === 'GBP' ? gbp : 1), cur });
           push({ date, amount, descClean: merchant, descRaw: (merchant + ' · ' + type.toLowerCase().replace(/_/g, ' ')).slice(0, 140), isTransfer: own && Math.abs(amount) > 0 },
             'rev|' + f.account + '|' + start + '|' + raw.toFixed(2) + '|' + cur + '|' + normKey(merchant));
@@ -6983,13 +6984,34 @@ function parseBankFiles(files, data){
     }
   });
   out.sort((a, b) => b.date.localeCompare(a.date));
-  return { txs: out, failures: fails, dups, pending };
+  return { txs: out, failures: fails, dups, pending, foreign };
 }
 /* Which holding shows this account's balance, if any. */
 function balanceAsset(data, f){
   const own = (data.assets || []).filter(a => a.category === 'savings' && (a.owner || 'sven') === f.account && a.currency !== 'GBP');
   return f.kind === 'revolut' ? own.filter(a => /revolut/i.test(a.name + ' ' + (a.institutionId || '')))[0] || null
     : own.filter(a => a.institutionId === 'ing' && /betaal|current|lopend|checking|gezamenlijk|joint/i.test(a.name))[0] || null;
+}
+/* A Trade Republic account always carries its holder's own name, so money sent there is invested, not spent. */
+const OWN_BANKS = /^[A-Z]{2}\d{2}TRBK/;
+/* Earlier bookings to an account that turns out to be your own. Only what nobody gave a real category. */
+function tagOwn(d){
+  const n = x => String(x || '').replace(/\s+/g, '').toUpperCase(), own = {}; (d.knownIBANs || []).forEach(i => { const v = n(i.iban); if (v && !/^NL00/.test(v)) own[v] = 1; });
+  let moved = 0;
+  const transactions = (d.transactions || []).map(t => { if (t.isTransfer || (t.categoryId && t.categoryId !== 'overig')) return t;
+    const m = String(t.raw || '').match(/IBAN:\s*([A-Z]{2}\d{2}[A-Z]{4}\d{6,})/); if (!m || !(Object.keys(own).some(k => k.indexOf(m[1]) === 0 && m[1].length >= 14) || OWN_BANKS.test(m[1]))) return t;   /* the text may be cut off inside the number */
+    moved++; return { ...t, isTransfer: true, categoryId:'transfer' }; });
+  return moved ? { data: { ...d, transactions }, moved } : { data: d, moved: 0 };
+}
+/* One ING download can hold several accounts. Each becomes its own file, so nobody's bookings end up with someone else. */
+/* Changing euros into rupees or baht is where that money leaves the budget. The purchases in that currency are then left out. */
+const FX_OUT = /\b(exchanged to|gewisseld naar|omgewisseld naar) (?!EUR|GBP)[A-Z]{3}\b/i;
+function splitAccounts(o){
+  if (o.kind !== 'ing' || o.rows.length < 3) return [o];
+  const get = fieldGetter(o.rows[0]), by = {}, order = [];
+  o.rows.slice(1).forEach(r => { const k = get(r, ['rekening','account']).replace(/\s+/g, '').toUpperCase(); if (!by[k]){ by[k] = []; order.push(k); } by[k].push(r); });
+  const real = order.filter(k => /^[A-Z]{2}\d{2}/.test(k)); if (real.length < 2) return [o];
+  return real.map((k, i) => ({ ...o, id: o.id + '-' + i, name: o.name + ', ••' + k.slice(-4), rows: [o.rows[0]].concat(by[k]) }));
 }
 /* Put reviewed bank transactions into the data. ING payments to Revolut stop counting as spending for the days the
    Revolut file covers, because the purchases themselves are now there. */
@@ -6999,7 +7021,8 @@ function applyBank(d, p){
   const hit = t => { if (t.isTransfer || t.bank === 'revolut' || !/^revolut\b/i.test(t.description || '')) return false; return [span[t.account || 'sven'], span.joint].some(s => s && t.date >= addDays(s[0], -5) && t.date <= addDays(s[1], 5)); };
   let moved = 0;
   const old = (d.transactions || []).map(t => { if (!hit(t)) return t; moved++; return { ...t, isTransfer: true, categoryId: 'transfer' }; });
-  return { data: { ...d, transactions: old.concat(p.txRecords), learnedRules: p.rules, importHistory: (d.importHistory || []).concat([p.histEntry]), fileAccountMap: p.fmap }, moved };
+  const T = tagOwn({ ...d, transactions: old.concat(p.txRecords) }); moved += T.moved; const all = T.data.transactions;
+  return { data: { ...d, transactions: all, learnedRules: p.rules, importHistory: (d.importHistory || []).concat([p.histEntry]), fileAccountMap: p.fmap }, moved };
 }
 function addDays(iso, n){ const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
 
@@ -7270,9 +7293,9 @@ function ImportHub({ data, setData, setTab, first, live, auto, onClose }){
   const [bal, setBal] = useState({}), [drop, setDrop] = useState(null), [map, setMap] = useState({}), [staged, setStaged] = useState(null), [result, setResult] = useState(null);
   const pick = useRef(null), box = useRef(null);
   const add = list => { const arr = Array.from(list || []); if (!arr.length) return; setBusy(true);
-    Promise.all(arr.map(f => readFileSmart(f).then(text => { const k = detectFile(text), o = { id: uid(), name: f.name, text, kind: k.kind, rows: k.rows }; const g = isBank(o.kind) ? guessAccount(data, o) : null; if (g){ o.account = g.account; o.sure = g.sure; } return o; })
-      .catch(() => ({ id: uid(), name: f.name, text:'', kind:'unknown', rows:[] }))))
-      .then(p => { setFiles(q => q.concat(p.filter(n => !q.some(o => o.text && o.text === n.text)))); setBusy(false); }); };
+    Promise.all(arr.map(f => readFileSmart(f).then(text => { const k = detectFile(text), o = { id: uid(), name: f.name, text, kind: k.kind, rows: k.rows }; return splitAccounts(o).map(x => { const g = isBank(x.kind) ? guessAccount(data, x) : null; if (g){ x.account = g.account; x.sure = g.sure; } return x; }); })
+      .catch(() => [{ id: uid(), name: f.name, text:'', kind:'unknown', rows:[] }])))
+      .then(p => { const flat = [].concat.apply([], p); setFiles(q => q.concat(flat.filter(n => !q.some(o => o.text && o.text === n.text)))); setBusy(false); }); };
   useEffect(() => { if (first) add(first); }, [first]);
   useEffect(() => { const h = e => { if (e.key === 'Escape' && stage !== 'review') onClose(); }; window.addEventListener('keydown', h); if (box.current) box.current.focus(); return () => window.removeEventListener('keydown', h); }, [stage]);
   const M = React.useMemo(() => {
@@ -7319,7 +7342,7 @@ function ImportHub({ data, setData, setTab, first, live, auto, onClose }){
   const finish = (d, log) => { setResult({ log, prev: data }); setData(d); setStaged(null); setStage('done'); };
   const go = () => { const s = stageData(); if (B.txs.length || B.failures.length){ setStaged(s); setStage('review'); } else finish(s.d, s.log); };
   if (stage === 'review' && staged) return <ImportModal data={staged.d} initial={{ files: M.bank, ...B }} onClose={() => { setStaged(null); setStage('pick'); }}
-    onCommit={p => { const r = applyBank(staged.d, p); finish(r.data, staged.log.concat([p.txRecords.length + ' transactions' + (r.moved ? ', and ' + r.moved + ' ING payments to Revolut now count as transfers' : '')])); }}/>;
+    onCommit={p => { const r = applyBank(staged.d, p); finish(r.data, staged.log.concat([p.txRecords.length + ' transactions' + (r.moved ? ', and ' + r.moved + ' earlier payments to your own accounts now count as transfers' : '')])); }}/>;
   const accSel = f => <select value={f.account} aria-label="Whose account" onChange={e => { const v = e.target.value; if (f.live) setData({ ...data, bankMap: { ...(data.bankMap || {}), [f.bankKey]: v } }); setFiles(q => q.map(x => x.id === f.id ? { ...x, account: v, sure: true } : x)); }}><option value="sven">Sven</option><option value="charlotte">Charlotte</option><option value="joint">Joint account</option></select>;
   const range = f => f.from ? (f.from === f.to ? f.from : f.from + ' to ' + f.to) : '';
   const line = f => {
@@ -7363,6 +7386,7 @@ function ImportHub({ data, setData, setTab, first, live, auto, onClose }){
             <button className="btn-icon" aria-label={'Remove ' + f.name} onClick={() => setFiles(q => q.filter(x => x.id !== f.id))}>✕</button></div>{line(f)}</div>)}
           {busy && <div className="sub">Reading…</div>}
           {files.length > 0 && <div className="hub-go">
+            {B.foreign > 0 && <div className="sub">Payments in other currencies are left out. The euros you exchanged for them count as spending.</div>}
             {B.pending > 0 && <div className="sub">{B.pending === 1 ? '1 Revolut payment that was' : B.pending + ' Revolut payments that were'} pending or declined {B.pending === 1 ? 'is' : 'are'} left out.</div>}
             <button className="btn btn-blue" disabled={!work && !B.failures.length} onClick={go}>{!work && !B.failures.length ? 'Nothing new to import' : B.txs.length ? B.txs.length === 1 ? 'Check 1 transaction' : 'Check ' + B.txs.length + ' transactions' : 'Import'}</button>
             {unsure > 0 && <span className="sub">{unsure === 1 ? '1 still needs a category.' : unsure + ' still need a category.'}</span>}
@@ -7475,6 +7499,7 @@ function ImportModal({ data, initial, onClose, onCommit }){
       categoryId: t.isTransfer ? 'transfer' : (t.categoryId || (fillOther ? 'overig' : t.categoryId)) }));
     final.forEach(t => {
       if (t.isTransfer || !t.categoryId) return;
+      if (fillOther && t.categoryId === 'overig' && !t.engineCategoryId) return;
       if (t.engineCategoryId !== t.categoryId) upsert(t.fingerprint, t.categoryId);
       else if (t.source === 'learned' && t.ruleId){
         const r = rules.find(x => x.pattern === t.ruleId);
@@ -9154,7 +9179,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
         <ImpulseBuy data={data} lens={lens}/>
       </div>
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>v69</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>v70</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
