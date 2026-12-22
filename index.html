@@ -606,6 +606,14 @@ window.__setTheme = function(n, save){
   .hub-kind{ font-family:'Fraunces',Georgia,serif; font-size:16.5px; font-weight:500; white-space:nowrap; } .hub-name{ font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; text-align:right; min-width:0; }
   .hub-what{ font-size:14px; margin-top:4px; line-height:1.5; }
   .hub-go{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:14px; } .hub-go .btn{ padding:11px 20px; font-size:15px; } .btn:disabled{ opacity:.45; cursor:default; transform:none; box-shadow:none; }
+  /* v68 · live bank link */
+  .bank-card{ background:var(--bg); border-radius:14px; padding:14px 16px; margin-top:12px; } .bank-card .btn-link{ margin-top:8px; }
+  .btn-link{ background:none; border:none; padding:4px 0; font:inherit; font-size:13.5px; color:var(--accent); text-decoration:underline; text-underline-offset:3px; cursor:pointer; } .btn-link:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; border-radius:4px; }
+  .bank-set section{ border-bottom:1px solid var(--rule2); padding:12px 0; } .bank-set a:not(.btn){ color:var(--accent); } .bank-set .verdict, .bank-card .verdict{ margin-top:10px; } .bank-busy{ margin-top:10px; animation: secRise .3s var(--ease) both; }
+  .bank-h{ display:flex; align-items:center; gap:10px; margin:0; font-size:16px; } .bank-h span{ display:grid; place-items:center; flex:none; width:26px; height:26px; border-radius:50%; border:1.5px solid var(--surface2); font-size:13px; } .bank-h.done{ color:var(--muted); } .bank-h.done span{ background:var(--green); border-color:var(--green); color:var(--bg); }
+  .bank-b{ padding:8px 0 4px 36px; font-size:14.5px; line-height:1.55; } .bank-b p{ margin:0 0 10px; } .bank-b .sub{ margin:10px 0 0; } .bank-b ol{ margin:0 0 12px; padding-left:20px; display:grid; gap:8px; } .bank-h.plain + .bank-b{ padding-left:0; }
+  .bank-l{ background:var(--bg); border-radius:13px; padding:12px 14px; margin-bottom:8px; } .bank-a{ gap:10px; margin:8px 0; flex-wrap:wrap; } .bank-go{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:12px; } a.btn{ text-decoration:none; display:inline-block; } .bank-foot{ gap:8px; flex-wrap:wrap; margin-top:14px; }
+  @media (max-width:640px){ .bank-b{ padding-left:0; } }
   .hub-src{ margin-top:4px; } .hub-s{ border-bottom:1px solid var(--rule2); }
   .hub-sh{ display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; background:none; border:none; font:inherit; color:var(--text); text-align:left; padding:11px 2px; cursor:pointer; } .hub-sh:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; border-radius:8px; }
   .hub-how{ font-size:13.5px; color:var(--muted); padding:0 2px 13px; line-height:1.55; }
@@ -6869,6 +6877,11 @@ function guessAccount(data, f){
     if (k){ const o = String(k.owner || '').toLowerCase(); return { account: o === 'charlotte' ? 'charlotte' : o === 'joint' ? 'joint' : 'sven', sure: true }; }
     if (f.iban && !/^NL00/.test(f.iban)) return { account: 'joint', sure: false };          // an ING account not seen before
   }
+  if (f.kind === 'revolut'){
+    /* no account number in these files, and both accounts export under the same name: guess, and always ask */
+    const get = fieldGetter(f.rows[0]), c = ((data.household || {}).jointContribEach) || 1000, inn = f.rows.slice(1).filter(r => Math.abs(numAny(get(r, REV.amount), true) - c) < 0.005).length;
+    return { account: inn ? 'joint' : 'sven', sure: false };
+  }
   const m = (data.fileAccountMap || {})[String(f.name).replace(/\d+/g, '#')];
   return { account: m || 'sven', sure: !!m };
 }
@@ -6884,20 +6897,44 @@ function parseBankFiles(files, data){
   const gbp = (data.fx && data.fx.GBP) || 1.17, contrib = ((data.household || {}).jointContribEach) || 1000;
   const hasRev = files.some(f => f.kind === 'revolut') || (data.transactions || []).some(t => t.bank === 'revolut');
   const out = [], fails = [], batch = new Set(); let dups = 0, pending = 0;
+  const ingOwn = (f, name, mede, counter, amount) => (!!counter && ibans.has(counter)) || ((!counter || f.live) && /spaarrekening/i.test(name + ' ' + mede)) || /\b(flatex|degiro|trade ?republic)\b/i.test(name + ' ' + mede)
+    || (hasRev && /^revolut\b/i.test(name))
+    || (f.account === 'joint' && amount >= 100 && !!counter && !/\b(b\.?v\.?|n\.?v\.?|stichting|belasting\w*|gemeente|verzeker\w*)(\s|$|,)/i.test(name))
+    || (f.account !== 'joint' && Math.abs(amount + contrib) < 0.005 && /gezamenlijk|gemeenschappelijk|joint|en\/of/i.test(name + ' ' + mede));
+  const revOwn = (text, transfer) => /\b(pocket|vault|savings|spaar|kluis)\b/i.test(text) || (transfer && /\b(sven|charlotte)\b/i.test(text)) || /\b(flatex|degiro|trade ?republic)\b/i.test(text);
   files.forEach(f => {
-    const rows = f.rows || parseCSV(f.text).rows, kind = f.kind || detectFile(f.text).kind, count = {};
+    const rows = f.live ? [] : f.rows || parseCSV(f.text).rows, kind = f.kind || detectFile(f.text).kind, count = {}, mine = [], met = new Set();
     f.fresh = 0; f.known = 0; f.from = null; f.to = null; f.bal = null;
-    if (rows.length < 2){ fails.push({ file:f.name, raw:'(empty or unreadable file)', reason:'No data rows', fix:{date:'',desc:'',amount:''}, account:f.account }); return; }
-    const get = fieldGetter(rows[0]);
+    if (!f.live && rows.length < 2){ fails.push({ file:f.name, raw:'(empty or unreadable file)', reason:'No data rows', fix:{date:'',desc:'',amount:''}, account:f.account }); return; }
+    const get = f.live ? null : fieldGetter(rows[0]);
     const push = (o, key) => {
       const n = count[key] = (count[key] || 0) + 1, hash = djb2(key + (n > 1 ? '#' + n : ''));
       if (!f.from || o.date < f.from) f.from = o.date; if (!f.to || o.date > f.to) f.to = o.date;
-      if (known.has(hash) || batch.has(hash)){ dups++; f.known++; return; }
-      batch.add(hash); f.fresh++;
-      const tx = { tid: uid(), account: f.account, customDesc: null, fingerprint: fingerprint(o.descClean), hash, bank: kind, ingCategoryName: null, categoryId: null, status:'none', source:null, ruleId:null, ...o };
+      if (known.has(hash) || batch.has(hash)){ met.add(hash); dups++; f.known++; return; }
+      batch.add(hash);
+      const tx = { tid: uid(), account: f.account, customDesc: null, fingerprint: fingerprint(o.descClean), hash, bank: kind, live: !!f.live, ingCategoryName: null, categoryId: null, status:'none', source:null, ruleId:null, ...o };
       if (!tx.isTransfer) categorizeTx(tx, data);
-      tx.engineCategoryId = tx.categoryId; out.push(tx);
+      tx.engineCategoryId = tx.categoryId; mine.push(tx);
     };
+    /* what is left after the same bookings from the other source, a file or the live link, are taken out */
+    const settle = () => {
+      const pool = (data.transactions || []).filter(t => (t.bank || (t.hash ? 'ing' : '')) === kind && (t.account || 'sven') === f.account && (f.live || t.live) && !met.has(t.hash))
+        .concat(out.filter(t => t.bank === kind && t.account === f.account && (f.live || t.live)));
+      const keep = pool.length ? dropTwins(mine, pool) : mine; f.known += mine.length - keep.length; dups += mine.length - keep.length; f.fresh = keep.length; out.push.apply(out, keep);
+    };
+    if (f.live){
+      f.items.forEach(it => {
+        const all = it.name + ' ' + it.info, counter = norm(it.counter);
+        if (it.cur !== 'EUR' && it.cur !== 'GBP'){
+          const k = 'live|' + f.account + '|' + kind + '|' + it.date + '|' + it.raw + '|' + it.cur + '|' + (it.ref || normKey(it.name)); if (known.has(djb2(k))) return;
+          fails.push({ key: djb2(k), file: f.name, raw: [it.date, it.name, it.raw, it.cur].join(' ; ').slice(0, 160), reason:'Amount is in ' + it.cur + ', fill in the euro amount', fix:{ date: it.date, desc: it.name, amount:'' }, account: f.account }); return; }
+        const amount = Math.round(it.raw * (it.cur === 'GBP' ? gbp : 1) * 100) / 100, merchant = kind === 'ing' ? extractMerchant(it.name, it.info) : it.name;
+        const own = kind === 'ing' ? ingOwn(f, it.name, it.info, counter, amount) : (!!counter && ibans.has(counter)) || /\b(top[- ]?up|opwaardering|exchanged? to|omgewisseld|gewisseld)\b/i.test(all) || revOwn(all, true) || (f.account === 'joint' && amount >= 100 && !!counter && !/\b(b\.?v\.?|n\.?v\.?|ltd|refund|terugbetaling)(\s|$|,)/i.test(all));
+        push({ date: it.date, amount, descClean: merchant, descRaw: (it.name + (it.info ? ' · ' + it.info : '')).slice(0, 140), isTransfer: own, fx: it.cur === 'GBP' },
+          'live|' + f.account + '|' + kind + '|' + it.date + '|' + it.raw.toFixed(2) + '|' + it.cur + '|' + (it.ref || normKey(it.name)));
+      });
+      f.bal = f.live0 || null; settle(); return;
+    }
     const bals = [];
     rows.slice(1).forEach(row => {
       let date = null, merchant = '';
@@ -6912,8 +6949,7 @@ function parseBankFiles(files, data){
           if (cur !== 'EUR' && cur !== 'GBP') throw new Error('Amount is in ' + cur + ', fill in the euro amount');
           const amount = Math.round((raw - fee) * (cur === 'GBP' ? gbp : 1) * 100) / 100, current = !product || /current|huidig|lopend/.test(product);
           const interest = /INTEREST|RENTE/.test(type) || /\b(interest|rente)\b/i.test(merchant);
-          const own = /TOPUP|TOP_UP|EXCHANGE|OPWAARD|WISSEL|POCKET/.test(type) || (!current && !interest) || /\b(pocket|vault|savings|spaar|kluis)\b/i.test(merchant)
-            || (/TRANSFER|OVERSCHRIJV|OVERBOEK/.test(type) && /\b(sven|charlotte)\b/i.test(merchant)) || /\b(flatex|degiro|trade ?republic)\b/i.test(merchant);
+          const own = /TOPUP|TOP_UP|EXCHANGE|OPWAARD|WISSEL|POCKET/.test(type) || (!current && !interest) || revOwn(merchant, /TRANSFER|OVERSCHRIJV|OVERBOEK/.test(type));
           const b = numAny(get(row, REV.bal), true); if (current && !isNaN(b)) bals.push({ s: get(row, REV.done) || start, date, v: b * (cur === 'GBP' ? gbp : 1), cur });
           push({ date, amount, descClean: merchant, descRaw: (merchant + ' · ' + type.toLowerCase().replace(/_/g, ' ')).slice(0, 140), isTransfer: own && Math.abs(amount) > 0 },
             'rev|' + f.account + '|' + start + '|' + raw.toFixed(2) + '|' + cur + '|' + normKey(merchant));
@@ -6928,10 +6964,7 @@ function parseBankFiles(files, data){
         if (afbij === 'af' || afbij === 'debit') amount = -Math.abs(amount); else if (afbij === 'bij' || afbij === 'credit') amount = Math.abs(amount);
         const counter = norm(get(row, ['tegenrekening','counterparty']));
         merchant = extractMerchant(name, mede);
-        const own = (!!counter && ibans.has(counter)) || (!counter && /spaarrekening/i.test(mede)) || /\b(flatex|degiro|trade ?republic)\b/i.test(name + ' ' + mede)
-          || (hasRev && /^revolut\b/i.test(name))
-          || (f.account === 'joint' && amount >= 100 && !!counter && !/\b(b\.?v\.?|n\.?v\.?|stichting|belasting\w*|gemeente|verzeker\w*)(\s|$|,)/i.test(name))
-          || (f.account !== 'joint' && Math.abs(amount + contrib) < 0.005 && /gezamenlijk|gemeenschappelijk|joint|en\/of/i.test(name + ' ' + mede));
+        const own = ingOwn(f, name, mede, counter, amount);
         const b = parseDutchAmount(get(row, ['saldonamutatie','resultingbalance'])); if (!isNaN(b)) bals.push({ date, v: b });
         push({ date, amount, descClean: merchant, descRaw: (name + (mede ? ' · ' + mede : '')).slice(0, 140), isTransfer: own, ingCategoryName: get(row, ['categorie','category']) || null },
           (f.account === 'sven' || !f.account ? '' : f.account + '|') + date + '|' + amount.toFixed(2) + '|' + normKey(name));
@@ -6939,6 +6972,7 @@ function parseBankFiles(files, data){
         fails.push({ file:f.name, raw: row.join(' ; ').slice(0, 160), reason: err.message, fix:{ date: date || '', desc: merchant, amount:'' }, account: f.account });
       }
     });
+    settle();
     if (bals.length){
       /* ING lists the newest booking first, Revolut the oldest. The balance after the newest one is today's balance. */
       const newestFirst = kind === 'ing' ? bals[0].date >= bals[bals.length - 1].date : false;
@@ -6961,7 +6995,7 @@ function balanceAsset(data, f){
 function applyBank(d, p){
   const rev = p.txRecords.filter(t => t.bank === 'revolut'), span = {};
   rev.forEach(t => { const s = span[t.account] = span[t.account] || [t.date, t.date]; if (t.date < s[0]) s[0] = t.date; if (t.date > s[1]) s[1] = t.date; });
-  const hit = t => { const s = span[t.account || 'sven']; return s && !t.isTransfer && t.bank !== 'revolut' && /^revolut\b/i.test(t.description || '') && t.date >= addDays(s[0], -5) && t.date <= addDays(s[1], 5); };
+  const hit = t => { if (t.isTransfer || t.bank === 'revolut' || !/^revolut\b/i.test(t.description || '')) return false; return [span[t.account || 'sven'], span.joint].some(s => s && t.date >= addDays(s[0], -5) && t.date <= addDays(s[1], 5)); };
   let moved = 0;
   const old = (d.transactions || []).map(t => { if (!hit(t)) return t; moved++; return { ...t, isTransfer: true, categoryId: 'transfer' }; });
   return { data: { ...d, transactions: old.concat(p.txRecords), learnedRules: p.rules, importHistory: (d.importHistory || []).concat([p.histEntry]), fileAccountMap: p.fmap }, moved };
@@ -7061,8 +7095,176 @@ function sourceDate(d, id){
 function daysOld(iso){ return iso ? Math.max(0, Math.floor((TODAY - new Date(iso + 'T12:00:00')) / 86400000)) : null; }
 const nNew = n => n + (n === 1 ? ' new transaction' : ' new transactions');
 const openImport = files => window.dispatchEvent(new CustomEvent('fintrack-import', { detail: { files: files || null } }));
+const openBank = auto => window.dispatchEvent(new CustomEvent('fintrack-import', { detail: { live: true, auto: !!auto } }));
 
-function ImportHub({ data, setData, setTab, first, onClose }){
+/* ============================ v68 · live link with ING and Revolut ============================
+   The bank key lives on your own small server, never here. This device keeps only the server address and the code that
+   opens it, outside your data, so neither ends up in a backup or in the cloud sync. */
+const BANK_KEY = 'sven_finance_bank';
+const BANK_REPO = 'https://github.com/salmenkerk-collab/fintrack/tree/main/bank-link';
+function bankLink(){ try { return JSON.parse(localStorage.getItem(BANK_KEY) || 'null'); } catch(e){ return null; } }
+function saveBankLink(l){ try { if (l) localStorage.setItem(BANK_KEY, JSON.stringify(l)); else localStorage.removeItem(BANK_KEY); } catch(e){} }
+function newBankCode(){ const b = new Uint8Array(33); crypto.getRandomValues(b); return btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_'); }
+/* An address, or address#code copied from another device. */
+function readBankAddress(v){
+  const p = String(v || '').trim().split('#'); let u; try { u = new URL(/^https?:/i.test(p[0]) ? p[0] : 'https://' + p[0]); } catch(e){ return null; }
+  if (u.protocol !== 'https:' || u.hostname.indexOf('.') < 0 || /cloudflare\.com$|enablebanking\.com$|github\.(com|io)$/i.test(u.hostname)) return null;
+  return { url: u.origin, code: p[1] && p[1].length >= 40 ? p[1].trim() : null };
+}
+function bankCall(link, path, body){
+  return fetch(link.url + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + link.code, ...(body ? { 'Content-Type':'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache:'no-store', referrerPolicy:'no-referrer' })
+    .catch(() => { const e = new Error('Your bank server cannot be reached. Check the address and your connection.'); e.code = 'OFFLINE'; throw e; })
+    .then(r => r.json().catch(() => ({})).then(j => { if (r.ok) return j; const e = new Error(bankError(j.error, j.message)); e.code = j.error; throw e; }));
+}
+function bankError(code, msg){
+  if (/EXPIRED_SESSION|CLOSED_SESSION|REVOKED_SESSION|SESSION_DOES_NOT_EXIST/.test(code)) return 'The link has ended. Connect this bank again.';
+  if (/RATE_LIMIT/.test(code)) return 'The bank allows only a few checks a day. Try again in a few hours.';
+  if (code === 'WRONG_CODE') return 'The server does not accept the code on this device. Is the same code set as FINTRACK_CODE in Cloudflare?';
+  if (code === 'UNAUTHORIZED_ACCESS') return 'Enable Banking refused the key. Add the key again in step 3, and check that your application is active.';
+  if (code === 'REDIRECT_URI_NOT_ALLOWED') return 'The redirect URL at Enable Banking is not the one from step 3.';
+  if (/ASPSP_ERROR|ASPSP_TIMEOUT|TIMEOUT/.test(code)) return 'The bank has a problem right now. Try again later.';
+  return msg || 'Something went wrong.';
+}
+/* One booking from the bank, in the shape the importer uses. */
+function liveItem(t){
+  if (t.status && t.status !== 'BOOK') return null;
+  const date = [t.booking_date, t.value_date, t.transaction_date].filter(d => /^\d{4}-\d{2}-\d{2}/.test(d || '') && d.slice(0, 4) !== '1970')[0], am = t.transaction_amount || {}, n = Math.abs(numAny(am.amount, true));
+  if (!date || isNaN(n)) return null;
+  const minus = t.credit_debit_indicator ? t.credit_debit_indicator === 'DBIT' : numAny(am.amount, true) < 0, who = (minus ? t.creditor : t.debtor) || {}, acc = (minus ? t.creditor_account : t.debtor_account) || {};
+  const lines = [].concat(t.remittance_information || []).join('\n').split(/<br\s*\/?>|\n/i).map(x => x.trim()).filter(Boolean);
+  const pickL = re => { const l = lines.filter(x => re.test(x))[0]; return l ? l.replace(re, '').trim() : ''; };
+  const name = String(who.name || '').trim() || pickL(/^(naam|name)\s*:\s*/i) || pickL(/^(omschrijving|description)\s*:\s*/i) || lines[0] || (t.bank_transaction_code || {}).description || 'Payment';
+  return { date: date.slice(0, 10), raw: minus ? -n : n, cur: String(am.currency || 'EUR').toUpperCase(), name, info: lines.filter(l => l !== name).join(', '), counter: acc.iban || pickL(/^iban\s*:\s*/i) || '', ref: t.entry_reference || '' };
+}
+/* The booked balance, not what you may still spend. */
+function liveBalance(list){
+  const ok = (list || []).filter(b => b.balance_amount), by = c => ok.filter(b => b.balance_type === c).sort((a, b) => String(b.reference_date || '').localeCompare(String(a.reference_date || '')))[0];
+  const b = by('ITBD') || by('CLBD') || by('ITAV') || by('CLAV') || by('XPCD') || ok[0]; return b ? { v: numAny(b.balance_amount.amount, true), cur: String(b.balance_amount.currency || 'EUR').toUpperCase() } : null;
+}
+/* Who an account belongs to: your own choice first, then the IBAN list. */
+function liveOwner(data, a){
+  const m = (data.bankMap || {})[a.key]; if (m) return { who: m, sure: true };
+  const n = x => String(x || '').replace(/\s+/g, '').toUpperCase(), k = a.iban ? (data.knownIBANs || []).filter(i => n(i.iban) === n(a.iban))[0] : null;
+  if (k){ const o = String(k.owner || '').toLowerCase(); return { who: o === 'charlotte' ? 'charlotte' : o === 'joint' ? 'joint' : 'sven', sure: true }; }
+  return { who: a.bank === 'ING' ? 'joint' : 'sven', sure: false };
+}
+const LIVE_KIND = { ING:'ing', Revolut:'revolut' };
+/* Bookings already in the app for this account, so we ask the bank only for what is new, with ten days of overlap. */
+function liveFrom(data, kind, account){
+  const last = (data.transactions || []).filter(t => (t.bank || (t.hash ? 'ing' : '')) === kind && (t.account || 'sven') === account).reduce((m, t) => t.date > m ? t.date : m, '');
+  return last ? addDays(last, -10) : addDays(ISO(TODAY), -365);
+}
+function fetchBookings(link, a, from){
+  const page = (next, longest, acc, n) => bankCall(link, '/transactions?uid=' + encodeURIComponent(a.uid) + '&from=' + from + (longest ? '&longest=1' : '') + (next ? '&next=' + encodeURIComponent(next) : ''))
+    .then(r => { const all = acc.concat(r.transactions || []), k = r.continuation_key; return k && k !== next && n < 60 ? page(k, longest, all, n + 1) : { list: all, short: !!longest }; });
+  return page(null, false, [], 0).catch(e => { if (e.code === 'WRONG_TRANSACTIONS_PERIOD') return page(null, true, [], 0); throw e; });
+}
+/* Everything the linked accounts have, as if they were files. Pockets and currencies of one Revolut user become one account. */
+function syncBanks(link, status, data, onStep){
+  const acc = []; status.links.forEach(l => { l.accounts.forEach(a => { const o = liveOwner(data, { ...a, bank: l.bank }); if (o.who !== 'skip') acc.push({ ...a, bank: l.bank, who: o.who, sure: o.sure, expired: l.expired }); }); });
+  const out = {}, notes = [], gbp = (data.fx && data.fx.GBP) || 1.17; let seq = Promise.resolve();
+  acc.forEach(a => { seq = seq.then(() => {
+    const kind = LIVE_KIND[a.bank]; if (!kind) return null; onStep(a.bank + (a.who === 'joint' ? ', joint account' : ''));
+    if (a.expired){ notes.push(a.bank + ': ' + bankError('EXPIRED_SESSION')); return null; }
+    const from = liveFrom(data, kind, a.who), id = kind === 'revolut' ? kind + a.who : a.key;
+    return Promise.all([fetchBookings(link, a, from), bankCall(link, '/balances?uid=' + encodeURIComponent(a.uid)).then(b => liveBalance(b.balances), () => null)]).then(r => {
+      const items = r[0].list.map(liveItem).filter(x => x && x.date >= from), first = items.reduce((m, x) => x.date < m ? x.date : m, '9999'), b = r[1];
+      if (r[0].short && first > addDays(from, 14)) notes.push(a.bank + (first === '9999' ? ' gave no bookings.' : ' gave bookings from ' + first + ' on. For ' + from + ' to ' + first + ' add a file, or connect this bank again and sync within the hour.'));
+      const f = out[id] = out[id] || { id: 'live-' + id, name: 'Live link', live: true, kind, account: a.who, sure: a.sure, iban: a.iban ? a.iban.replace(/\s+/g, '').toUpperCase() : null, bankKey: a.key, items: [], bal: null };
+      f.items = f.items.concat(items);
+      if (b && !isNaN(b.v) && (b.cur === 'EUR' || b.cur === 'GBP')) f.live0 = { v: Math.round(((f.live0 ? f.live0.v : 0) + b.v * (b.cur === 'GBP' ? gbp : 1)) * 100) / 100, date: ISO(TODAY) };
+    }).catch(e => { if (e.code === 'OFFLINE' || e.code === 'WRONG_CODE') throw e; notes.push(a.bank + ': ' + e.message); });
+  }); });
+  return seq.then(() => { const seen = {}, files = Object.keys(out).map(k => out[k]);
+    /* the app keeps one balance per owner and bank, so a second current account only brings its bookings */
+    files.forEach(f => { const k = f.kind + f.account; if (seen[k]) f.live0 = null; seen[k] = 1; });
+    return { files, notes }; });
+}
+/* Leaves out what another source already brought. Same account and amount, same day first, then a day or two apart. */
+function dropTwins(cand, pool){
+  const used = {}, left = {}; cand.forEach((c, i) => { left[i] = c; });
+  [0, 1, 2].forEach(gap => { Object.keys(left).forEach(i => { const c = left[i];
+    const j = pool.findIndex((t, n) => !used[n] && Math.abs(t.amount - c.amount) <= (c.fx ? Math.abs(c.amount) * 0.04 : 0.005) && Math.abs(Math.round((new Date(t.date) - new Date(c.date)) / 86400000)) === gap);
+    if (j >= 0){ used[j] = 1; delete left[i]; } }); });
+  return Object.keys(left).map(i => left[i]);
+}
+/* What the dashboard may say about the link without asking the server. */
+function bankNudge(data){
+  const l = bankLink(); if (!l || !l.ends) return null;
+  const soon = l.ends.map(e => ({ ...e, n: Math.ceil((Date.parse(e.until) - Date.now()) / 86400000) })).sort((a, b) => a.n - b.n)[0];
+  if (soon && soon.n <= 0) return { t:'The link with ' + soon.bank + ' has ended, connect it again', live: true };
+  if (soon && soon.n <= 14) return { t:'The link with ' + soon.bank + ' ends in ' + soon.n + (soon.n === 1 ? ' day' : ' days') + ', renew it', live: true };
+  const n = l.synced ? Math.floor((Date.now() - l.synced) / 86400000) : null;
+  return soon && (n === null || n >= 7) ? { t: n === null ? 'Your bank is linked, sync it for the first time' : 'Last bank sync was ' + n + ' days ago', live: true, sync: true } : null;
+}
+
+function CopyButton({ text, children }){ const [ok, setOk] = useState(false);
+  return <button className="btn" onClick={() => { const done = () => { setOk(true); setTimeout(() => setOk(false), 1600); }; try { navigator.clipboard.writeText(text).then(done, () => window.prompt('Copy this', text)); } catch(e){ window.prompt('Copy this', text); } }}>{ok ? 'Copied' : children}</button>; }
+
+function BankPanel({ data, setData, onFiles, auto, wide, setWide }){
+  const [link, setLinkS] = useState(bankLink), [st, setSt] = useState(null), [err, setErr] = useState(null), [busy, setBusy] = useState(null), [go, setGo] = useState(null), [addr, setAddr] = useState(''), [notes, setNotes] = useState([]), [ask, setAsk] = useState(null);
+  const setLink = l => { saveBankLink(l); setLinkS(l); }, live = useRef(true), ran = useRef(false);
+  const load = () => { const k = bankLink(); if (!k || !k.url) return Promise.resolve(null);
+    return bankCall(k, '/status').then(s => { if (!live.current) return null; setSt(s); setErr(null); const n = { ...k, ...(bankLink() || {}), ends: s.links.map(x => ({ bank: x.bank, until: x.until })) }; setLink(n); return s; }).catch(e => { if (live.current) setErr(e.message); throw e; }); };
+  const sync = s => { setBusy('Asking your bank'); setNotes([]); setErr(null);
+    return syncBanks(bankLink(), s || st, data, x => { if (live.current) setBusy('Reading ' + x); }).then(r => { if (!live.current) return; setBusy(null); setNotes(r.notes); if (r.files.length){ setLink({ ...bankLink(), synced: Date.now() }); onFiles(r.files, r.notes); } })
+      .catch(e => { if (live.current){ setBusy(null); setErr(e.message); } }); };
+  useEffect(() => { live.current = true; load().then(s => { if (s && s.links.length && auto && !ran.current){ ran.current = true; sync(s); } }).catch(() => {});
+    const back = () => { if (document.visibilityState === 'visible'){ setGo(null); load().catch(() => {}); } }; document.addEventListener('visibilitychange', back);
+    return () => { live.current = false; document.removeEventListener('visibilitychange', back); }; }, []);
+  const connect = bank => { setBusy('Asking for the ' + bank + ' login page'); setErr(null); bankCall(link, '/connect', { bank }).then(r => { setBusy(null); if (/^https:\/\//.test(r.url)) setGo({ bank, url: r.url }); }).catch(e => { setBusy(null); setErr(e.message); }); };
+  const forget = l => { setBusy('Removing the link'); bankCall(link, '/forget', { id: l.id }).then(() => load()).catch(e => setErr(e.message)).then(() => { setBusy(null); setAsk(null); }); };
+  const check = () => { const a = readBankAddress(addr); if (!a) return setErr('That is not a server address. It looks like https://fintrack-bank.yourname.workers.dev'); const l = { ...(link || {}), url: a.url, code: a.code || (link || {}).code };
+    setBusy('Checking the server'); setErr(null); bankCall(l, '/status').then(s => { setLink({ ...l, ends: s.links.map(x => ({ bank: x.bank, until: x.until })) }); setSt(s); setBusy(null); }).catch(e => { setBusy(null); setErr(e.message); }); };
+  const on = !!(link && link.url), linked = !!(st && st.links.length), msg = <React.Fragment>{busy && <div className="sub bank-busy" role="status">{busy}…</div>}{err && <div className="verdict no small" role="alert">{err}</div>}{notes.map((n, i) => <div key={i} className="verdict warn small">{n}</div>)}</React.Fragment>;
+  const goBox = go && <div className="bank-go reveal-in"><a className="btn btn-blue" href={go.url} target="_blank" rel="noopener noreferrer">Open {go.bank} to approve</a><span className="sub">Come back here when the page says it is linked.</span></div>;
+  const links = st && st.ready && <div className="bank-links">
+    {st.links.map(l => { const n = Math.ceil((Date.parse(l.until) - Date.now()) / 86400000); return <div key={l.id} className="bank-l">
+      <div className="spread" style={{gap:10}}><b>{l.bank}</b><span className={'small ' + (n <= 0 ? 'red' : n <= 14 ? '' : 'dim')}>{n <= 0 ? 'link has ended' : n + ' days left'}</span></div>
+      {l.accounts.map(a => { const o = liveOwner(data, { ...a, bank: l.bank }); return <label key={a.uid} className="row small bank-a"><span className="muted">{a.iban ? '••' + a.iban.slice(-4) : a.name || a.currency}{a.currency !== 'EUR' ? ' ' + a.currency : ''}</span>
+        <select value={o.who} aria-label={'Whose account, ' + l.bank} onChange={e => setData({ ...data, bankMap: { ...(data.bankMap || {}), [a.key]: e.target.value } })}><option value="sven">Sven</option><option value="charlotte">Charlotte</option><option value="joint">Joint account</option><option value="skip">Leave out</option></select>
+        {!o.sure && <button className="btn" onClick={() => setData({ ...data, bankMap: { ...(data.bankMap || {}), [a.key]: o.who } })}>That’s right</button>}</label>; })}
+      {ask === l.id ? <div className="row small" style={{gap:8, flexWrap:'wrap'}}><span>Stop reading {l.bank}? Your bookings stay.</span><button className="btn" onClick={() => forget(l)}>Remove link</button><button className="btn" onClick={() => setAsk(null)}>Keep it</button></div>
+        : <div className="row small" style={{gap:8}}><button className="btn-link" onClick={() => connect(l.bank)}>Renew</button><button className="btn-link" onClick={() => setAsk(l.id)}>Remove</button></div>}</div>; })}
+    <div className="row" style={{gap:8, flexWrap:'wrap', marginTop:10}}>{st.banks.map(b => <button key={b} className={'btn ' + (linked ? '' : 'btn-blue')} disabled={!!busy} onClick={() => connect(b)}>{st.links.some(l => l.bank === b) ? 'Add another ' + b + ' account' : 'Connect ' + b}</button>)}</div></div>;
+
+  if (!wide) return <div className="bank-card">
+    {linked ? <React.Fragment><div className="spread" style={{gap:12, flexWrap:'wrap'}}><div><b>{st.links.map(l => l.bank).filter((b, i, q) => q.indexOf(b) === i).join(' and ')} linked</b><div className="sub">{link.synced ? 'Last sync ' + new Date(link.synced).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : 'Not synced yet'}</div></div>
+        <button className="btn btn-blue" disabled={!!busy} onClick={() => sync()}>Sync now</button></div>{msg}<button className="btn-link small" onClick={() => setWide(true)}>Accounts and settings</button></React.Fragment>
+      : on && !st && (link.ends || []).length ? <React.Fragment><div className="spread" style={{gap:12, flexWrap:'wrap'}}><b>{err ? 'No contact with your bank server' : 'Checking your bank link…'}</b>{err && <button className="btn" onClick={() => load().catch(() => {})}>Try again</button>}</div>{msg}<button className="btn-link small" onClick={() => setWide(true)}>Accounts and settings</button></React.Fragment>
+      : <React.Fragment><div className="spread" style={{gap:12, flexWrap:'wrap'}}><div style={{flex:'1 1 220px'}}><b>ING and Revolut without files</b><div className="sub">{on ? 'Setup is not finished yet.' : 'Set up once, then one tap brings in new bookings.'}</div></div><button className="btn" onClick={() => setWide(true)}>{on || link ? 'Continue setup' : 'Set up'}</button></div></React.Fragment>}
+  </div>;
+
+  const step = st ? (st.ready ? 4 : 3) : on ? 2 : 1, head = (n, t) => <h3 className={'bank-h' + (step > n ? ' done' : '')}><span>{step > n ? '✓' : n}</span>{t}</h3>;
+  return <div className="bank-set">
+    <button className="btn-link small" onClick={() => setWide(false)}>Back to import</button>
+    {msg}
+    {!(st && st.ready) && <React.Fragment>
+      <section>{head(1, 'Put your private server online')}{step <= 2 && <div className="bank-b">
+        <p>It runs in your own free Cloudflare account and can only read, never pay. Copy your code first, Cloudflare asks for it as <b>FINTRACK_CODE</b>.</p>
+        {link && link.code ? <div className="row" style={{gap:8, flexWrap:'wrap'}}><CopyButton text={link.code}>Copy my code</CopyButton><a className="btn btn-blue" href={'https://deploy.workers.cloudflare.com/?url=' + BANK_REPO} target="_blank" rel="noopener noreferrer">Open Cloudflare</a></div>
+          : <button className="btn btn-blue" onClick={() => setLink({ code: newBankCode() })}>Make my code</button>}
+        <p className="sub">Cloudflare also asks for your GitHub account, to keep a copy of the server code there. Leave the other fields as they are and press Deploy.</p></div>}</section>
+      <section>{head(2, 'Tell Fintrack where it is')}{step <= 2 && <div className="bank-b"><p>Cloudflare shows an address that ends in workers.dev. Paste it here. On a second device, paste the text from <b>Copy for another device</b>.</p>
+        <div className="row" style={{gap:8}}><input style={{flex:1, minWidth:0}} value={addr} aria-label="Server address" placeholder="https://fintrack-bank.yourname.workers.dev" autoCapitalize="none" spellCheck={false} onChange={e => setAddr(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') check(); }}/><button className="btn btn-blue" disabled={!addr.trim() || !!busy} onClick={check}>Check</button></div></div>}</section>
+      <section>{head(3, 'Get your key from Enable Banking')}{step === 3 && <div className="bank-b">
+        <p>Do this on a computer. Enable Banking is the licensed service that talks to the banks, free for your own accounts.</p>
+        <ol><li>Open <a href="https://enablebanking.com/cp" target="_blank" rel="noopener noreferrer">Enable Banking</a>, make an account and add an application. Choose <b>Production</b>.</li>
+          <li>Open <a href={link.url + '/setup#' + encodeURIComponent(link.code)} target="_blank" rel="noopener noreferrer">your key page</a>. It shows the three addresses the form asks for.</li>
+          <li>Save the form. A .pem file downloads. Choose it on your key page and press Save key.</li>
+          <li>Back at Enable Banking, press <b>Link accounts</b> and link ING and Revolut, the joint account too.</li></ol>
+        <button className="btn" onClick={() => { setBusy('Checking'); load().then(s => { setBusy(null); if (s && !s.ready) setErr('The key is not on the server yet.'); }).catch(() => setBusy(null)); }}>I’ve done this</button></div>}</section>
+    </React.Fragment>}
+    <section>{!(st && st.ready) ? head(4, 'Connect your banks') : <h3 className="bank-h plain">Your banks</h3>}{st && st.ready && <div className="bank-b">{!linked && <p>Approve in your bank app, once for each bank. Then press Sync now within the hour, because later most banks only give the last 90 days.</p>}{links}{goBox}
+      {linked && <div className="hub-go"><button className="btn btn-blue" disabled={!!busy} onClick={() => sync()}>Sync now</button></div>}</div>}</section>
+    {on && <div className="row small bank-foot">{link.code && st && <CopyButton text={link.url + '#' + link.code}>Copy for another device</CopyButton>}{st && st.ready && <a className="btn" href={link.url + '/setup#' + encodeURIComponent(link.code)} target="_blank" rel="noopener noreferrer">Replace key</a>}
+      {ask === 'dev' ? <React.Fragment><span>This device forgets the server. The links stay.</span><button className="btn" onClick={() => { setLink(null); setSt(null); setAsk(null); setErr(null); }}>Forget</button><button className="btn" onClick={() => setAsk(null)}>Keep it</button></React.Fragment> : <button className="btn" onClick={() => setAsk('dev')}>Forget on this device</button>}</div>}
+  </div>;
+}
+
+function ImportHub({ data, setData, setTab, first, live, auto, onClose }){
+  const [wide, setWide] = useState(!!live && !auto), [said, setSaid] = useState([]);
+  const addLive = (list, notes) => { setFiles(q => q.filter(f => !f.live).concat(list)); setSaid(notes || []); setWide(false); };
   const [files, setFiles] = useState([]), [stage, setStage] = useState('pick'), [how, setHow] = useState(null), [busy, setBusy] = useState(false), [over, setOver] = useState(false);
   const [bal, setBal] = useState({}), [drop, setDrop] = useState(null), [map, setMap] = useState({}), [staged, setStaged] = useState(null), [result, setResult] = useState(null);
   const pick = useRef(null), box = useRef(null);
@@ -7101,10 +7303,11 @@ function ImportHub({ data, setData, setTab, first, onClose }){
     if (M.pT){ d = applyDegiroTx(d, M.pT.fresh); if (M.pT.fresh.length) log.push('DEGIRO, ' + nNew(M.pT.fresh.length)); }
     if (M.pR && M.pR.list.length && !M.pR.part){ d = applyHoldings({ ...d, trTx: M.pR.all }, M.pR.list, 'trade-republic', 'Trade Republic', []); log.push('Trade Republic, ' + fmt0(M.pR.total)); }
     M.bank.forEach(f => {
+      if (f.live && !(d.bankMap || {})[f.bankKey]) d = { ...d, bankMap: { ...(d.bankMap || {}), [f.bankKey]: f.account } };
       if (f.iban && !(d.knownIBANs || []).some(i => String(i.iban || '').replace(/\s+/g, '').toUpperCase() === f.iban))
         d = { ...d, knownIBANs: (d.knownIBANs || []).concat([{ id: uid(), iban: f.iban, owner: OWNERS[f.account], type: f.account === 'joint' ? 'joint' : 'personal' }]) };
       if (!balOn(f)) return;
-      const a = balanceAsset(d, f), label = f.kind === 'revolut' ? 'Revolut' : f.account === 'joint' ? 'Joint account' : 'Current account';
+      const a = balanceAsset(d, f), label = f.kind === 'revolut' ? (f.account === 'joint' ? 'Joint account Revolut' : 'Revolut') : f.account === 'joint' ? 'Joint account' : 'Current account';
       if (f.kind === 'revolut' && !(d.institutions || []).some(i => i.id === 'revolut')) d = { ...d, institutions: (d.institutions || []).concat([{ id:'revolut', name:'Revolut', type:'bank' }]) };
       d = a ? { ...d, assets: d.assets.map(x => x.id === a.id ? { ...x, value: f.bal.v, lastUpdated: f.bal.date } : x) }
         : { ...d, assets: d.assets.concat([{ id: uid(), name: label, note: f.kind === 'revolut' ? 'Revolut' : 'ING', value: f.bal.v, category:'savings', institutionId: f.kind === 'revolut' ? 'revolut' : 'ing', owner: f.account, lastUpdated: f.bal.date }]) };
@@ -7116,13 +7319,13 @@ function ImportHub({ data, setData, setTab, first, onClose }){
   const go = () => { const s = stageData(); if (B.txs.length || B.failures.length){ setStaged(s); setStage('review'); } else finish(s.d, s.log); };
   if (stage === 'review' && staged) return <ImportModal data={staged.d} initial={{ files: M.bank, ...B }} onClose={() => { setStaged(null); setStage('pick'); }}
     onCommit={p => { const r = applyBank(staged.d, p); finish(r.data, staged.log.concat([p.txRecords.length + ' transactions' + (r.moved ? ', and ' + r.moved + ' ING payments to Revolut now count as transfers' : '')])); }}/>;
-  const accSel = f => <select value={f.account} aria-label="Whose account" onChange={e => { const v = e.target.value; setFiles(q => q.map(x => x.id === f.id ? { ...x, account: v, sure: true } : x)); }}><option value="sven">Sven</option><option value="charlotte">Charlotte</option><option value="joint">Joint account</option></select>;
+  const accSel = f => <select value={f.account} aria-label="Whose account" onChange={e => { const v = e.target.value; if (f.live) setData({ ...data, bankMap: { ...(data.bankMap || {}), [f.bankKey]: v } }); setFiles(q => q.map(x => x.id === f.id ? { ...x, account: v, sure: true } : x)); }}><option value="sven">Sven</option><option value="charlotte">Charlotte</option><option value="joint">Joint account</option></select>;
   const range = f => f.from ? (f.from === f.to ? f.from : f.from + ' to ' + f.to) : '';
   const line = f => {
     if (isBank(f.kind)){ const b = M.bank.filter(x => x.id === f.id)[0] || f, a = b.bal ? balanceAsset(data, b) : null;
       return <React.Fragment>
         <div className="hub-what">{b.fresh ? <b>{nNew(b.fresh)}</b> : 'Nothing new'}{b.known ? ', ' + b.known + ' already in the app' : ''}. <span className="dim">{range(b)}</span></div>
-        <div className="row small" style={{gap:10, flexWrap:'wrap', marginTop:6}}><span className="muted">Account of</span>{accSel(f)}{!f.sure && <span style={{color:'var(--yellow)'}}>New account, check this once</span>}</div>
+        <div className="row small" style={{gap:10, flexWrap:'wrap', marginTop:6}}><span className="muted">Account of</span>{accSel(f)}{!f.sure && <span style={{color:'var(--yellow)'}}>{f.kind === 'revolut' && !f.live ? 'Is this right? The file does not say whose account it is.' : 'New account, check this once'}</span>}</div>
         {sameBal(b, a) && <div className="small dim" style={{marginTop:6}}>Balance already right, {fmt(b.bal.v)}.</div>}
         {b.bal && !sameBal(b, a) && <label className="row small" style={{gap:8, marginTop:8, cursor:'pointer'}}><input type="checkbox" checked={!!balOn(b)} onChange={e => setBal(q => ({ ...q, [f.id]: e.target.checked }))}/>
           <span>{a ? 'Update ' + a.name + ' from ' + fmt0(a.value) + ' to ' : 'Add this account to Net Worth with '}<b>{fmt(b.bal.v)}</b> <span className="dim">on {b.bal.date}</span></span></label>}
@@ -7145,12 +7348,14 @@ function ImportHub({ data, setData, setTab, first, onClose }){
   };
   return (
     <div className="modal-back" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal hub" role="dialog" aria-modal="true" aria-label="Import files" tabIndex={-1} ref={box}>
-        <div className="spread" style={{marginBottom:6}}><h2 style={{margin:0}}>{stage === 'done' ? 'Your data is up to date' : 'Import files'}</h2><button className="btn" onClick={onClose}>Close</button></div>
-        {stage === 'pick' && <React.Fragment>
+      <div className="modal hub" role="dialog" aria-modal="true" aria-label="Import" tabIndex={-1} ref={box}>
+        <div className="spread" style={{marginBottom:6}}><h2 style={{margin:0}}>{stage === 'done' ? 'Your data is up to date' : wide ? 'Link your bank' : 'Import'}</h2><button className="btn" onClick={onClose}>Close</button></div>
+        {stage === 'pick' && !files.length && <BankPanel data={data} setData={setData} onFiles={addLive} auto={auto && !said.length} wide={wide} setWide={setWide}/>}
+        {stage === 'pick' && !wide && <React.Fragment>
+          {said.map((n, i) => <div key={i} className="verdict warn small">{n}</div>)}
           <div className={'hub-drop' + (over ? ' over' : '') + (files.length ? ' small-drop' : '')} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setOver(false); add(e.dataTransfer.files); }}>
             <button className={'btn ' + (files.length ? '' : 'btn-blue')} onClick={() => pick.current && pick.current.click()}>{files.length ? 'Add more files' : 'Choose files'}</button>
-            {!files.length && <div className="sub">or drop them here, all at once. They stay on this device.</div>}
+            {!files.length && <div className="sub">or drop exports here, all at once. They stay on this device.</div>}
             <input ref={pick} type="file" multiple accept=".csv,.txt,text/csv,text/plain,application/vnd.ms-excel" style={{display:'none'}} onChange={e => { add(e.target.files); e.target.value = ''; }}/>
           </div>
           {files.map(f => <div key={f.id} className={'hub-file k-' + f.kind}><div className="spread" style={{gap:10}}><span className="hub-kind">{FILE_KIND[f.kind]}</span><span className="hub-name dim">{f.name}</span>
@@ -7280,7 +7485,7 @@ function ImportModal({ data, initial, onClose, onCommit }){
       description: t.customDesc || (cleanOn ? t.descClean : t.descRaw),
       raw: t.descRaw, amount: t.amount, account: t.account,
       categoryId: t.categoryId, source: t.source || 'manual-review',
-      hash: t.hash, isTransfer: t.isTransfer, ing: !!t.ingCategoryName, bank: t.bank || null,
+      hash: t.hash, isTransfer: t.isTransfer, ing: !!t.ingCategoryName, bank: t.bank || null, ...(t.live ? { live: true } : {}),
     }));
     /* reconciliation vs ING's own tags, expenses in this batch */
     let recon = null;
@@ -7302,7 +7507,7 @@ function ImportModal({ data, initial, onClose, onCommit }){
     files.forEach(f => { fmap[f.name.replace(/\d+/g, '#')] = f.account; });
     const accounts = [...new Set(files.map(f => f.account))];
     const histEntry = { id: uid(), date: ISO(TODAY), filenames: files.map(f => f.name),
-      accounts, txCount: txRecords.length, hashes: txRecords.map(t => t.hash) };
+      accounts, txCount: txRecords.length, hashes: txRecords.map(t => t.hash).concat(initial.failures.map(f => f.key).filter(Boolean)) };
     onCommit({ txRecords, rules, histEntry, fmap, recon,
       toastMsg: 'Imported ' + txRecords.length + ' transactions across ' + accounts.length +
         ' account' + (accounts.length > 1 ? 's' : '') + '. Skipped ' + dupCount +
@@ -8779,7 +8984,9 @@ function DashboardTab({ data, lens = 'sven', setTab }){
   if (!ptx.length)
     nudges.push({ t:'Import your DEGIRO transactions for the growth chart', act: openImport, go:'Import' });
   const bankAge = lens === 'charlotte' ? null : daysOld(sourceDate(data, 'ing'));
-  if (bankAge !== null && bankAge > 40) nudges.unshift({ t:'Your ING spending stops at ' + sourceDate(data, 'ing') + ', drop in the newer files', act: openImport, go:'Import' });
+  const bankN = lens === 'charlotte' ? null : bankNudge(data);
+  if (bankN) nudges.unshift({ t: bankN.t, act: () => openBank(bankN.sync), go: bankN.sync ? 'Sync' : 'Renew' });
+  else if (bankAge !== null && bankAge > 40) nudges.unshift({ t:'Your ING spending stops at ' + sourceDate(data, 'ing') + ', drop in the newer files', act: openImport, go:'Import' });
 
   /* v64 checks across the cards */
   const roomD = monthRoom(data, lens), fiveD = fivePlanModel(data, lens), mchkD = lensMatch('sven', lens) ? mortgageCheck(data) : null;
@@ -8946,7 +9153,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
         <ImpulseBuy data={data} lens={lens}/>
       </div>
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>v67</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>v68</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
@@ -8983,7 +9190,7 @@ function FinanceModel(){
   const [hub, setHub] = useState(null);
   /* open the import from anywhere, or by dropping files on the page */
   useEffect(() => {
-    const op = e => setHub({ files: (e.detail || {}).files || null });
+    const op = e => setHub({ files: (e.detail || {}).files || null, live: !!(e.detail || {}).live, auto: !!(e.detail || {}).auto });
     const isF = e => e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0;
     const ov = e => { if (isF(e)) e.preventDefault(); };
     const dr = e => { if (!isF(e)) return; e.preventDefault(); if (e.dataTransfer.files.length) setHub(h => h ? h : { files: Array.from(e.dataTransfer.files) }); };
@@ -9098,7 +9305,7 @@ function FinanceModel(){
       </nav>
 
       <PhoneBar tab={tab} setTab={setTab}/>
-      {hub && <ImportHub data={data} setData={setData} setTab={setTab} first={hub.files} onClose={() => setHub(null)}/>}
+      {hub && <ImportHub data={data} setData={setData} setTab={setTab} first={hub.files} live={hub.live} auto={hub.auto} onClose={() => setHub(null)}/>}
 
       <main key={tab} className={enter.k + ' v' + (enter.n % 2)}>
         {tab === 'dash'     && <DashboardTab data={data} lens={lens} setTab={setTab}/>}

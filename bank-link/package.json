@@ -1,0 +1,17 @@
+{
+  "name": "fintrack-bank",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.176.2" },
+  "cloudflare": {
+    "bindings": {
+      "FINTRACK_CODE": { "description": "The code Fintrack shows you in step 1. Paste it here." },
+      "SITE": { "description": "Leave as it is. Only this site may talk to the server." },
+      "REGION": { "description": "Leave as it is. Keeps the storage inside the EU." },
+      "APP_URL": { "description": "Leave as it is." },
+      "LINK": { "description": "Leave as it is. Private storage for your key and the list of linked accounts." }
+    }
+  }
+}

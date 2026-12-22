@@ -12,6 +12,7 @@ Sven Finance, a personal household finance dashboard built as a PWA. Single `ind
 - **Plans** the big picture to age 95 with switches, 5 year plan, next home, gifts from parents, savings goals
 - **Budget** a check whether the month carries every plan, learned categorisation rules, fixed costs, monthly compare
 - **Import** one button for ING (own and joint), Revolut, DEGIRO and Trade Republic exports, each file recognised by itself, undo in one tap
+- **Bank link** optional live link with ING and Revolut through your own small server, see `bank-link`
 - **Portfolio** growth chart, Time Machine, funds opened up into the companies behind them
 - **Property, History** today's homes, snapshots and trends
 - **Cloud sync** optional Firebase sync, otherwise JSON backup / restore

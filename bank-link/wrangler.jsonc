@@ -1,0 +1,17 @@
+{
+  "name": "fintrack-bank",
+  "main": "src/index.js",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // nothing about your bank requests ends up in a log
+  "observability": { "enabled": false },
+  "vars": {
+    // keeps the storage inside the EU
+    "REGION": "eu",
+    "SITE": "https://salmenkerk-collab.github.io",
+    "APP_URL": "https://salmenkerk-collab.github.io/fintrack/"
+  },
+  "durable_objects": { "bindings": [{ "name": "LINK", "class_name": "BankLink" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BankLink"] }]
+}
