@@ -3713,6 +3713,10 @@ function BudgetTab({ data, setData, lens = 'sven', setTab }){
                 <td style={{fontWeight:600}}>Sven net income <div className="muted small">VMI Holland B.V. · incl. transport</div></td>
                 <td className="r"><NumInput value={income.sven} step={10} onChange={v => setIncome('sven', v)}/></td>
               </tr>}
+            {(lens === 'sven' || lens === 'ours') && (() => { const h = holidayPay(data); return <tr>
+                <td style={{fontWeight:600}}>Sven holiday pay, net a year <div className="muted small">{h.set ? 'Your own figure' : h.seen ? 'Read from your salary of ' + h.seen.date : 'Not found in your bookings yet'}. Counts for one twelfth in the plans. Profit share is left out.{h.set && h.seen ? <React.Fragment> <button className="btn-link small" onClick={() => setIncome('svenHoliday', null)}>Use {fmt0(h.seen.net)} from your salary</button></React.Fragment> : null}</div></td>
+                <td className="r"><NumInput value={h.net} step={50} onChange={v => setIncome('svenHoliday', v)}/></td>
+              </tr>; })()}
             {(lens === 'charlotte' || lens === 'ours') &&
               <tr>
                 <td style={{fontWeight:600}}>Charlotte net income <div className="muted small">{(income.charlotte || 0) > 0 && (income.charlotte || 0) === chProfile(data.fireParams).estimateSeeded
@@ -4029,6 +4033,19 @@ function snapParts(data){
 
 /* This month's money for a lens. One source for the Budget tab, the dashboard and Goals, so they agree.
    Charlotte's personal spending comes from her profile until her own transactions replace it. */
+/* Net holiday pay a year. Your own figure, or else read from the bookings: the May or June salary next to a normal month.
+   Profit share is left out on purpose, it is a bonus and not something to plan on. */
+function holidayPay(data){
+  const own = (data.income || {}).svenHoliday;
+  const pay = (data.transactions || []).filter(t => (t.account || 'sven') === 'sven' && !t.isTransfer && t.amount > 500 && /\bsalaris\b|\bsalary\b/i.test(t.raw || '')).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 13);
+  let seen = null;
+  if (pay.length >= 4){
+    const v = pay.map(t => t.amount).sort((a, b) => a - b), mid = v[Math.floor(v.length / 2)], top = pay.filter(t => /-0[56]-/.test(t.date) && t.amount > mid * 1.25).sort((a, b) => b.amount - a.amount)[0];
+    if (top) seen = { net: Math.round((top.amount - mid) / 10) * 10, month: Number(top.date.slice(5, 7)), date: top.date };
+  }
+  const set = own !== undefined && own !== null && own !== '';
+  return { net: set ? Math.max(0, Number(own) || 0) : seen ? seen.net : 0, month: seen ? seen.month : 6, seen, set };
+}
 function monthBudget(data, lens, mk){
   const fp = data.fireParams || {}, income = data.income || {}, hh = data.household || {};
   const contribEach = hh.jointContribEach != null ? hh.jointContribEach : 1000;
@@ -4051,13 +4068,14 @@ function monthBudget(data, lens, mk){
   if (lens === 'charlotte'){ personalFixed = chPF; totalFixed = contribEach + chPF + chEst; totalIn = income.charlotte || 0; }
   else if (lens === 'ours'){ personalFixed = svenPF + chPF + jointPF; totalFixed = sharedUsed + personalFixed + chEst; totalIn = (income.sven || 0) + (income.charlotte || 0); }
   else { personalFixed = svenPF; totalFixed = contribEach + svenPF; totalIn = income.sven || 0; }
+  const hol = lens === 'charlotte' ? null : holidayPay(data), holIn = hol && Number(String(mk).slice(5, 7)) === hol.month ? hol.net : 0; totalIn += holIn;
   /* a month without any logged spending is not a month without spending: show what the FI plan says life costs instead */
   const svenLogged = monthTx.some(t => isVar(t) && (t.account || 'sven') === 'sven');
   const usual = lens === 'charlotte' || svenLogged ? 0
     : Math.max(0, ((Number(fp.annualWithdrawal) || 0) + (Number(fp.housingSpend) || 0)) / 12 - contribEach - fc.filter(c => !c.shared && own(c) === 'sven' && c.group !== 'Loans').reduce((s, c) => s + monthlyEq(c), 0));
   const surplus = totalIn - (totalFixed + totalVar);
   const usualSurplus = surplus - usual;
-  return { sharedUsed, jointLogged, usual, usualSurplus, usualRate: totalIn > 0 ? usualSurplus / totalIn * 100 : 0, contribEach, sharedTotal, svenPF, chPF, jointPF, chEst, chPersonal, personalFixed, totalFixed, totalIn, totalVar, monthTx,
+  return { holIn, sharedUsed, jointLogged, usual, usualSurplus, usualRate: totalIn > 0 ? usualSurplus / totalIn * 100 : 0, contribEach, sharedTotal, svenPF, chPF, jointPF, chEst, chPersonal, personalFixed, totalFixed, totalIn, totalVar, monthTx,
     surplus, savingsRate: totalIn > 0 ? surplus / totalIn * 100 : 0 };
 }
 
@@ -5774,16 +5792,17 @@ function monthRoom(data, lens){
     if (who === 'sven'){
       const ax = exactAge(fp.birthYear, fp.birthMD);
       const life = ((Number(fp.annualWithdrawal) || 0) + (Number(fp.housingSpend) || 0)) / 12;
-      return { who, income: Number(inc.sven) || 0, life, loan: loanPayM(data, 'sven'), buffer: 0,
+      const hol = (Number(inc.sven) || 0) > 0 ? holidayPay(data).net / 12 : 0;
+      return { who, income: (Number(inc.sven) || 0) + hol, hol, life, loan: loanPayM(data, 'sven'), buffer: 0,
         invest: contribAtAge(fp, ax), plans: Number(P.saveM.sven) || 0 };
     }
     const c = charlottePlan(data);
-    return { who, income: c.incomeM, life: c.spendM, loan: loanPayM(data, 'charlotte'), buffer: c.toBuffer,
+    return { who, income: c.incomeM, hol: 0, life: c.spendM, loan: loanPayM(data, 'charlotte'), buffer: c.toBuffer,
       invest: Number(fp.charlotteContribution) || 0, plans: Number(P.saveM.charlotte) || 0 };
   };
   const parts = lens === 'ours' ? [one('sven'), one('charlotte')] : [one(lens === 'charlotte' ? 'charlotte' : 'sven')];
   const sum = k => parts.reduce((s, x) => s + x[k], 0);
-  const r = { parts, income: sum('income'), life: sum('life'), loan: sum('loan'), buffer: sum('buffer'), invest: sum('invest'), plans: sum('plans') };
+  const r = { parts, hol: sum('hol'), income: sum('income'), life: sum('life'), loan: sum('loan'), buffer: sum('buffer'), invest: sum('invest'), plans: sum('plans') };
   r.free = r.income - r.life - r.loan;
   r.promised = r.buffer + r.invest + r.plans;
   r.left = r.free - r.promised;
@@ -6028,7 +6047,7 @@ function MonthRoomCard({ data, setData, lens, setTab }){
       </div>
       <div className="grid2 mt">
         <div>
-          <div className="kv"><span className="k">Take-home</span><span className="v">{fmt0(r.income)}</span></div>
+          <div className="kv"><span className="k">Take-home{r.hol > 0.5 && <span className="dim small"> incl. {fmt0(r.hol)} a month from holiday pay</span>}</span><span className="v">{fmt0(r.income)}</span></div>
           {seg.map(x => <div key={x[0]} className="kv"><span className="k"><i className="lg" style={{background: x[2]}}/>{x[0]} <span className="dim small">{x[3]}</span></span><span className="v" style={{whiteSpace:'nowrap'}}>−{fmt0(x[1])}</span></div>)}
           <div className="kv"><span className="k" style={{fontWeight:700}}>{short ? 'Short' : 'Left over'}</span><span className={'v ' + (short ? 'red' : 'green')}>{fmt0(r.left)}</span></div>
           {lens === 'ours' && r.parts.map(x => <div key={x.who} className="kv"><span className="k dim">{OWNERS[x.who]}</span><span className={'v ' + (x.left < -5 ? 'red' : 'dim')}>{fmt0(x.left)}</span></div>)}
@@ -9179,7 +9198,7 @@ function DashboardTab({ data, lens = 'sven', setTab }){
         <ImpulseBuy data={data} lens={lens}/>
       </div>
       <div className="dash-status">
-        <span>Sven Finance <span style={{opacity:.55}}>v70</span></span>
+        <span>Sven Finance <span style={{opacity:.55}}>v71</span></span>
         <span className="dstat">
           <span>Lens {(OWNERS[lens] || 'Ours')}</span>
           <span>{plural(vAssets.length, 'position')}</span>
